@@ -89,7 +89,7 @@ export async function newAccount(
 export async function signIn(email: string, password: string) {
   const client = publicClient();
   const { data, error } = await patiently(() =>
-    client.auth.signInWithPassword({
+    client.signInWithPassword({
       email,
       password,
       options: { captchaToken: DUMMY_CAPTCHA_TOKEN },
@@ -107,9 +107,9 @@ export async function session(email: string, password: string) {
 /** A link check as the page makes it. These are limited too. */
 export function verifyOtp(
   client: ReturnType<typeof publicClient>,
-  params: Parameters<ReturnType<typeof publicClient>['auth']['verifyOtp']>[0],
+  params: Parameters<ReturnType<typeof publicClient>['verifyOtp']>[0],
 ) {
-  return patiently(() => client.auth.verifyOtp(params));
+  return patiently(() => client.verifyOtp(params));
 }
 
 /** The session a person has after opening a reset link and pressing Save. */

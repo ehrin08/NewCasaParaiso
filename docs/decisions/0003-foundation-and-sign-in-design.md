@@ -326,7 +326,7 @@ Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/si
 - A stolen recent session can still change the password directly at Supabase. "Secure password change" asks for an emailed code only when the session is over 24 hours old ([docs](https://supabase.com/docs/guides/auth/password-security)). "Require current password" would close this, if the reset test passes with it on (section 12, row 3). Either way the owner recovers the account with "Forgot password?", which ends all other sessions.
 - Someone with the unlocked device, or anyone who can edit local storage, can extend the 120 minutes.
 - A malicious script on our page could read the tokens. The content security policy is the main defence.
-- If sign-out happens offline, the server session stays until a later reset.
+- If sign-out happens offline, or the tab closes at the same moment, the server session stays until a later reset. Its tokens are no longer stored in the browser.
 - Session time limits on the server need the Pro plan ([docs](https://supabase.com/docs/guides/auth/sessions)).
 
 ## 5. Email links

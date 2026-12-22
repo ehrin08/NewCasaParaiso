@@ -2,7 +2,7 @@
 // test or trial makes for itself. Design 0003, sections 10 and 11. Nothing here prints an
 // email, password or key.
 import { randomBytes } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import { AuthClient, createClient } from '@supabase/supabase-js';
 import { assertCasaTest, type Env } from './guard.ts';
 import type { Queryable } from './queryable.ts';
 import { Failed, reason } from './safe.ts';
@@ -63,29 +63,32 @@ export function apiSettings(env: Env = process.env) {
   return { url, secretKey, publishableKey };
 }
 
-// Keeps nothing: each client is its own "browser".
+// Both keep nothing: each client is its own "browser".
 let clients = 0;
-function client(url: string, key: string) {
-  return createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      storageKey: `casa.script.${++clients}`,
-    },
-  });
-}
+const keepsNothing = () => ({
+  persistSession: false,
+  autoRefreshToken: false,
+  detectSessionInUrl: false,
+  storageKey: `casa.script.${++clients}`,
+});
 
 /** Holds the secret key. Used only to make and remove accounts and links; sends nothing. */
 export function adminClient(env: Env = process.env) {
   const { url, secretKey } = apiSettings(env);
-  return client(url, secretKey);
+  return createClient(url, secretKey, { auth: keepsNothing() });
 }
 
-/** What the browser has: the public key. */
+/**
+ * Built as the browser builds its own (src/auth/clients.ts): the public key in `apikey`
+ * only. createClient would also send it in `Authorization`.
+ */
 export function publicClient(env: Env = process.env) {
   const { url, publishableKey } = apiSettings(env);
-  return client(url, publishableKey);
+  return new AuthClient({
+    ...keepsNothing(),
+    url: `${url}/auth/v1`,
+    headers: { apikey: publishableKey },
+  });
 }
 
 export type AdminClient = ReturnType<typeof adminClient>;

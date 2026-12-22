@@ -52,12 +52,12 @@ function sessionBody(secondsLeft = 900) {
 type Route = (body: Record<string, unknown>) => Response | Promise<Response>;
 
 function setup(routes: Record<string, Route>, shared = new SharedStorage(), clock = new Clock()) {
-  const requests: { path: string; body: Record<string, unknown> }[] = [];
+  const requests: { path: string; body: Record<string, unknown>; apikey: string | null }[] = [];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), 'http://app.test');
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
     const path = url.pathname.replace('/auth/v1', '');
-    requests.push({ path, body });
+    requests.push({ path, body, apikey: new Headers(init?.headers).get('apikey') });
     const route = routes[path];
     if (!route) throw new TypeError(`no stand-in for ${path}`);
     return route(body);
@@ -326,5 +326,99 @@ describe('requests give up after 15 seconds', () => {
     expect(await result).toEqual({ kind: 'unavailable' });
     expect(t.paths().filter((path) => path === '/token').length).toBeGreaterThan(1);
     expect(shared.values.has('casa.auth')).toBe(true);
+  });
+});
+
+describe('a refresh refused after a sign-out does not change the notice', () => {
+  const refusal = () => supabaseError(400, 'refresh_token_not_found');
+  const signedOut = (notice: string | null) => ({ status: 'signed_out', notice });
+
+  /** Two signed-in tabs. The token then expires and tab A's refresh stays open. */
+  async function refreshing() {
+    const { shared, clock } = stored(900);
+    const slow = held();
+    let refreshes = 0;
+    const routes = {
+      ...signInRoutes,
+      // Only the first is held; the revoke's own refresh is refused at once.
+      '/token': () => (++refreshes === 1 ? slow.route() : refusal()),
+    };
+    const a = setup(routes, shared, clock);
+    const b = setup(routes, shared, clock);
+    a.services.session.start();
+    b.services.session.start();
+    await settle();
+    shared.values.set('casa.auth', JSON.stringify(sessionBody(-60)));
+    const pending = a.services.session.getToken();
+    await settle();
+    const refuse = async () => {
+      slow.release(refusal());
+      const result = await pending;
+      await settle();
+      return result;
+    };
+    return { a, b, refuse };
+  }
+
+  test.each([
+    ['the Sign out button', 'a', null],
+    ['the Sign out button in another tab', 'b', null],
+    ['a switched-off account', 'a', 'inactive'],
+    ['a switched-off account in another tab', 'b', 'inactive'],
+  ] as const)('%s', async (_name, tab, notice) => {
+    const t = await refreshing();
+    const { session } = t[tab].services;
+    await (notice ? session.end(notice) : t[tab].services.actions.signOut());
+
+    expect(await t.refuse()).toEqual({ kind: 'none' });
+    expect(t.a.services.session.getState()).toMatchObject(signedOut(notice));
+    expect(t.b.services.session.getState()).toMatchObject(signedOut(notice));
+  });
+
+  test('during start-up', async () => {
+    const { shared, clock } = stored(-60);
+    const slow = held();
+    let refreshes = 0;
+    const t = setup(
+      { ...signInRoutes, '/token': () => (++refreshes === 1 ? slow.route() : refusal()) },
+      shared,
+      clock,
+    );
+    t.services.session.start();
+    await settle();
+    await t.services.actions.signOut();
+    slow.release(refusal());
+    await settle();
+    expect(t.services.session.getState()).toMatchObject(signedOut(null));
+  });
+});
+
+test.each([505, 540, 599])(
+  'a %i on refresh with an expired token keeps the session',
+  async (status) => {
+    vi.useFakeTimers();
+    const { shared, clock } = stored(-60);
+    const t = setup({ '/token': () => new Response(null, { status }) }, shared, clock);
+    const result = t.services.session.getToken();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await result).toEqual({ kind: 'unavailable' });
+    expect(shared.values.has('casa.auth')).toBe(true);
+  },
+);
+
+describe('the publishable key goes in the apikey header', () => {
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+  test('from the main client', async () => {
+    const { shared, clock } = stored(-60);
+    const t = setup(signInRoutes, shared, clock);
+    await t.services.session.getToken();
+    expect(t.requests.map((r) => [r.path, r.apikey])).toEqual([['/token', key]]);
+  });
+
+  test('from the temporary client', async () => {
+    const t = setup({ '/token': () => supabaseError(400, 'invalid_credentials') });
+    await t.services.actions.signIn(signIn);
+    expect(t.requests.map((r) => [r.path, r.apikey])).toEqual([['/token', key]]);
   });
 });

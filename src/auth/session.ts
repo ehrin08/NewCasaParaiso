@@ -77,6 +77,8 @@ export function createSessionController(deps: {
   let state: AuthState = { status: 'loading' };
   /** A reason heard from another tab before this one saw the session go. */
   let heardNotice: Notice | null = null;
+  /** Counts the stored session being signed out, here or in another tab. */
+  let signOuts = 0;
 
   const hasSession = () => storage.getItem(SESSION_KEY) !== null;
 
@@ -120,6 +122,7 @@ export function createSessionController(deps: {
     }
     const stored = storage.getItem(SESSION_KEY);
     if (stored !== null) {
+      signOuts++;
       storage.removeItem(SESSION_KEY);
       const tokens = readTokens(stored);
       // Not awaited. Offline, the server session stays until a password reset.
@@ -144,12 +147,15 @@ export function createSessionController(deps: {
 
   /** The idle check, then one call to the library that may refresh the token. */
   async function token(ask: () => Promise<SessionResult>): Promise<TokenResult> {
+    const signOutsBefore = signOuts;
     const status = await check();
     if (status === 'expired') return { kind: 'signed_out', reason: 'inactivity' };
     if (status === 'none') return { kind: 'none' };
 
     const before = storage.getItem(SESSION_KEY);
     const { data, error } = await ask();
+    // Signed out while waiting: the answer no longer matters, and must not set a notice.
+    if (signOuts !== signOutsBefore && !hasSession()) return { kind: 'none' };
     if (data.session && !error) {
       return {
         kind: 'token',
@@ -179,12 +185,15 @@ export function createSessionController(deps: {
     },
     start() {
       const hadSession = hasSession();
+      const signOutsBefore = signOuts;
       // The idle check comes first. The client refreshes nothing until it is asked or
       // subscribed to, and subscribing does refresh an expired token.
       void check();
       const { data } = auth.onAuthStateChange((event) => {
         // If that first load found the stored session refused, say that it ended.
-        if (event === 'INITIAL_SESSION' && hadSession && !hasSession()) {
+        // Not if it was signed out meanwhile, which has its own notice or none.
+        const refused = hadSession && !hasSession() && signOuts === signOutsBefore;
+        if (event === 'INITIAL_SESSION' && refused) {
           void end(state.status === 'signed_out' && state.notice ? state.notice : 'ended');
         } else {
           sync();
@@ -224,6 +233,7 @@ export function createSessionController(deps: {
         heardNotice = newValue;
         if (state.status === 'signed_out') setSignedOut(newValue, state.checkEmail);
       } else if (key === SESSION_KEY || key === null) {
+        if (newValue === null) signOuts++;
         sync();
       }
     },

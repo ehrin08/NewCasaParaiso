@@ -65,13 +65,15 @@ export interface TemporaryAuth {
   signOut(options: { scope: 'local' }): Promise<{ error: unknown }>;
 }
 
-// The library keeps a session only on a failure it would retry. Its answer to a 429 on
-// a refresh is to delete the session, so the main client is told 503 instead.
-const keepSessionOnLimit =
+// The library keeps a session only on a failure it would retry (500 to 504, 520 to 530).
+// On a 429 or another status above 504 during a refresh it deletes the session, so the
+// main client is told 503 instead. It uses /token for nothing but refreshing.
+const keepSessionOnOutage =
   (fetch: typeof globalThis.fetch): typeof globalThis.fetch =>
   async (input, init) => {
     const response = await fetch(input, init);
-    return response.status === 429 && String(input).includes('/auth/v1/token')
+    const passing = response.status === 429 || response.status > 504;
+    return passing && String(input).includes('/auth/v1/token')
       ? new Response(null, { status: 503 })
       : response;
   };
@@ -97,7 +99,7 @@ export function createSupabaseClients(
 
   const main = create(
     { storageKey: SESSION_KEY, storage: deps.storage, persistSession: true },
-    keepSessionOnLimit(deps.fetch),
+    keepSessionOnOutage(deps.fetch),
   );
 
   let count = 0;

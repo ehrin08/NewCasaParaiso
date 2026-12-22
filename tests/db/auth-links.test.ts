@@ -26,7 +26,7 @@ async function signUp(email = suite.run.email(), password = randomPassword()) {
 
 test('sign-in without a CAPTCHA token is refused', async () => {
   const account = await newAccount(suite);
-  const { error } = await publicClient().auth.signInWithPassword({
+  const { error } = await publicClient().signInWithPassword({
     email: account.email,
     password: account.password,
   });
@@ -83,7 +83,7 @@ describe('reset of an unverified account, in order', () => {
     expect((await signIn(account.email, account.password)).code).toBe('invalid_credentials');
 
     const password = randomPassword();
-    ok(await reset.client.auth.updateUser({ password }));
+    ok(await reset.client.updateUser({ password }));
     await session(account.email, password);
     expect((await signIn(account.email, account.password)).code).toBe('invalid_credentials');
   });
@@ -93,9 +93,9 @@ test('after a reset in one browser, the other cannot refresh (AC-31)', async () 
   const account = await newAccount(suite);
   const other = await session(account.email, account.password);
   const reset = await resetSession(suite, account.email);
-  ok(await reset.client.auth.updateUser({ password: randomPassword() }));
+  ok(await reset.client.updateUser({ password: randomPassword() }));
 
-  const refreshed = await other.client.auth.refreshSession();
+  const refreshed = await other.client.refreshSession();
   expect(Boolean(refreshed.error)).toBe(true);
   expect(Boolean(refreshed.data.session)).toBe(false);
 });
@@ -106,12 +106,12 @@ test('after a reset in one browser, the other cannot refresh (AC-31)', async () 
 test('a new ordinary session can change the password without the current one', async () => {
   const account = await newAccount(suite);
   const { client } = await session(account.email, account.password);
-  const { error } = await client.auth.updateUser({ password: randomPassword() });
+  const { error } = await client.updateUser({ password: randomPassword() });
   expect(error?.code).toBeUndefined();
 });
 
 test('a reset for an unknown email answers as if it worked (AC-28)', async () => {
-  const { error } = await publicClient().auth.resetPasswordForEmail(suite.run.email(), {
+  const { error } = await publicClient().resetPasswordForEmail(suite.run.email(), {
     captchaToken: DUMMY_CAPTCHA_TOKEN,
   });
   expect(error?.code).toBeUndefined();

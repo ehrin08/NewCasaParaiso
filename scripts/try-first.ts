@@ -97,7 +97,7 @@ interface Context {
 function signIn(email: string, password: string, captchaToken?: string) {
   const client = publicClient();
   return patiently(() =>
-    client.auth.signInWithPassword({
+    client.signInWithPassword({
       email,
       password,
       options: captchaToken ? { captchaToken } : {},
@@ -130,7 +130,7 @@ async function resetSession({ admin }: Context, email: string) {
   const client = publicClient();
   const { data: used } = ok(
     await patiently(() =>
-      client.auth.verifyOtp({ token_hash: data.properties!.hashed_token, type: 'recovery' }),
+      client.verifyOtp({ token_hash: data.properties!.hashed_token, type: 'recovery' }),
     ),
   );
   check(used.session, 'the reset token made no session');
@@ -239,15 +239,14 @@ export function buildTrials(context: Context): Trial[] {
     },
     {
       id: '3',
-      name: 'CAPTCHA is on, and sign-in accepts the dummy token',
+      name: 'CAPTCHA is on, and the apikey-only sign-in accepts the dummy token',
       needs: 0,
       run: async () => {
         const { email, password } = await newAccount(context, true);
         const without = await signIn(email, password);
-        check(
-          code(without) === 'captcha_failed',
-          'a sign-in without a token was not refused: CAPTCHA looks off',
-        );
+        check(without.error, 'a sign-in without a token was not refused: CAPTCHA looks off');
+        // Any other refusal, such as of the apikey header alone, is shown as itself.
+        if (code(without) !== 'captcha_failed') throw without.error;
         ok(await signInWithDummy(email, password));
       },
     },
@@ -259,7 +258,7 @@ export function buildTrials(context: Context): Trial[] {
         const a = await signUpLink(context);
         const b = await signUpLink(context);
         const use = (email: string) =>
-          patiently(() => publicClient().auth.verifyOtp({ email, token: a.token, type: 'email' }));
+          patiently(() => publicClient().verifyOtp({ email, token: a.token, type: 'email' }));
 
         const crossed = await use(b.email);
         check(crossed.error && !crossed.data.session, "B's email with A's token made a session");
@@ -303,7 +302,7 @@ export function buildTrials(context: Context): Trial[] {
       run: async () => {
         check(reset, '6(a) did not pass, so this was not tried');
         const password = randomPassword();
-        ok(await reset.client.auth.updateUser({ password }));
+        ok(await reset.client.updateUser({ password }));
         ok(await signInWithDummy(reset.email, password));
         const first = await signInWithDummy(reset.email, reset.first);
         check(code(first) === 'invalid_credentials', 'the first password still works');
@@ -317,15 +316,15 @@ export function buildTrials(context: Context): Trial[] {
         const { email, password } = await newAccount(context, true);
         const other = ok(await signInWithDummy(email, password)).client;
         const resetting = await resetSession(context, email);
-        ok(await resetting.auth.updateUser({ password: randomPassword() }));
-        const refreshed = await other.auth.refreshSession();
+        ok(await resetting.updateUser({ password: randomPassword() }));
+        const refreshed = await other.refreshSession();
         check(refreshed.error && !refreshed.data.session, 'the other session still refreshes');
       },
     },
   ];
 }
 
-async function migrationsApplied(db: Queryable): Promise<number> {
+export async function migrationsApplied(db: Queryable): Promise<number> {
   const { rows } = await db.query(
     `select to_regnamespace('app') is not null as one,
             to_regclass('app.profiles') is not null as two,

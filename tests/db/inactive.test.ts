@@ -46,7 +46,7 @@ describe('switching an account off', () => {
 
   test('a completed reset is still refused', async () => {
     const reset = await resetSession(suite, account.email);
-    ok(await reset.client.auth.updateUser({ password: randomPassword() }));
+    ok(await reset.client.updateUser({ password: randomPassword() }));
     expect(await api('/api/me', reset.token)).toMatchObject(inactive);
   });
 });

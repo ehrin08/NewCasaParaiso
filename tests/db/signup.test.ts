@@ -85,7 +85,7 @@ test('signing up again with a verified email changes nothing (AC-16)', async () 
   const account = await newAccount(suite, { data: { name: 'First Name', phone: '111' } });
   const before = await profile(suite.db, account.id);
 
-  const { data, error } = await publicClient().auth.signUp({
+  const { data, error } = await publicClient().signUp({
     email: account.email,
     password: randomPassword(),
     options: {
