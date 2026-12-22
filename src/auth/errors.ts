@@ -48,7 +48,8 @@ export function errorParts(error: unknown): ErrorParts {
 /** No connection, or a gateway error. The library reports a failed fetch as status 0. */
 export function isNetworkError(error: unknown): boolean {
   const { name, status } = errorParts(error);
-  if (status === 502 || status === 503 || status === 504) return true;
+  // Every status above 500 is a gateway or an outage. A plain 500 is an error.
+  if (status !== undefined && status > 500) return true;
   return name === 'AuthRetryableFetchError' && status === 0;
 }
 
@@ -74,10 +75,11 @@ export function mapEmailSendError(action: EmailSendAction, error: unknown): Emai
   ) {
     return { kind: 'sent' };
   }
-  if (code === 'email_address_invalid') {
+  // On sign-up, validation_failed is about the email too (Auth v2.200.0).
+  if (code === 'email_address_invalid' || code === 'validation_failed') {
     return action === 'signUp' ? { kind: 'email_invalid' } : { kind: 'sent' };
   }
-  if (action === 'signUp' && (code === 'weak_password' || code === 'validation_failed')) {
+  if (action === 'signUp' && code === 'weak_password') {
     return { kind: 'password_rejected' };
   }
   return mapOtherError(error);

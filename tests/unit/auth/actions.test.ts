@@ -170,6 +170,6 @@ test('sign out clears this browser', async () => {
     session: tab.controller,
   });
   expect(await actions.signOut()).toEqual({ kind: 'signed_out' });
-  expect(tab.auth.calls).toContain('signOut local');
+  expect(tab.auth.calls).toContain('revoke access-1');
   expect(tab.shared.values.has('casa.auth')).toBe(false);
 });

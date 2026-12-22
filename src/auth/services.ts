@@ -8,19 +8,26 @@ import { confirmEmail, type ConfirmInput } from './confirm.ts';
 import type { FlowDeps } from './finish-sign-in.ts';
 import { createPasswordReset } from './reset.ts';
 import { createSessionController, type KeyValueStorage } from './session.ts';
+import { withTimeLimit } from './time-limit.ts';
 
 export function createAuthServices(
   env: object,
   browser: { storage: KeyValueStorage; fetch: typeof fetch; now: () => number },
 ) {
   const config = readConfig(env);
-  const clients = createSupabaseClients(config, browser);
+  const fetch = withTimeLimit(browser.fetch);
+  const clients = createSupabaseClients(config, { storage: browser.storage, fetch });
   const session = createSessionController({
     auth: clients.main,
     storage: browser.storage,
     now: browser.now,
+    async revoke(tokens) {
+      const auth = clients.temporary();
+      const { error } = await auth.setSession(tokens);
+      if (!error) await auth.signOut({ scope: 'local' });
+    },
   });
-  const deps: FlowDeps = { temporary: clients.temporary, fetch: browser.fetch, session };
+  const deps: FlowDeps = { temporary: clients.temporary, fetch, session };
 
   return {
     session,

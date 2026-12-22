@@ -42,7 +42,7 @@ describe('start-up', () => {
     tab.controller.start();
     expect(tab.controller.getState()).toEqual(signedOut('inactivity'));
     // Sign-out was asked for before the library was given a chance to refresh.
-    expect(tab.auth.calls.indexOf('signOut local')).toBeLessThan(
+    expect(tab.auth.calls.indexOf('revoke access-1')).toBeLessThan(
       tab.auth.calls.indexOf('subscribe'),
     );
     await tab.controller.check();
@@ -113,21 +113,17 @@ describe('expiring', () => {
     const { controller, auth, clock } = await signedInTab();
     clock.advance(120 * MINUTE);
     expect(await controller.check()).toBe('expired');
-    expect(auth.calls).toContain('signOut local');
+    expect(auth.calls).toContain('revoke access-1');
   });
 
-  test.each(['reports an error', 'throws'])(
-    'removes the stored session even when sign-out %s',
-    async (how) => {
-      const { controller, auth, shared, clock } = await signedInTab();
-      if (how === 'throws') auth.signOutThrows = true;
-      else auth.signOutError = new AuthRetryableFetchError('offline', 0);
-      clock.advance(120 * MINUTE);
-      await controller.check();
-      expect(shared.values.has('casa.auth')).toBe(false);
-      expect(controller.getState()).toEqual(signedOut('inactivity'));
-    },
-  );
+  test('removes the stored session even when the server cannot be told', async () => {
+    const { controller, auth, shared, clock } = await signedInTab();
+    auth.revokeFails = true;
+    clock.advance(120 * MINUTE);
+    await controller.check();
+    expect(shared.values.has('casa.auth')).toBe(false);
+    expect(controller.getState()).toEqual(signedOut('inactivity'));
+  });
 
   test('the reason is not left in storage, so a reload does not show it again', async () => {
     const { controller, shared, clock } = await signedInTab();
@@ -176,7 +172,7 @@ describe('two tabs', () => {
     clock.advance(100 * MINUTE);
     await b.controller.tick();
     expect(b.controller.getState()).toEqual({ status: 'signed_in' });
-    expect(b.auth.calls).not.toContain('signOut local');
+    expect(b.auth.calls).not.toContain('revoke access-1');
   });
 
   test('inactivity in one tab signs out the other with the same notice', async () => {
@@ -235,7 +231,6 @@ describe('tokens', () => {
   test.each([
     ['network', new AuthRetryableFetchError('offline', 0), 'unavailable'],
     ['server error', new AuthRetryableFetchError('oops', 500), 'unavailable'],
-    ['request limit', new AuthApiError('x', 429, 'over_request_rate_limit'), 'rate_limited'],
   ])('a refresh that fails on %s keeps the person signed in', async (_name, error, kind) => {
     const { controller, auth, shared } = await signedInTab();
     auth.refreshResult = { session: null, error };
@@ -277,7 +272,7 @@ describe('ending a session for a server answer', () => {
     controller.start();
     await controller.end('inactive');
     expect(controller.getState()).toEqual(signedOut('inactive'));
-    expect(auth.calls).not.toContain('signOut local');
+    expect(auth.calls).not.toContain('revoke access-1');
   });
 });
 
@@ -318,4 +313,23 @@ test('the reason heard from another tab is the reason reported', async () => {
     return { data: { session: null }, error: null };
   };
   expect(await controller.getToken()).toEqual({ kind: 'signed_out', reason: 'inactive' });
+});
+
+test('a stored session that has been idle is not shown as signed in (finding 5)', () => {
+  const tab = openTab();
+  tab.controller.start();
+  tab.shared.values.set('casa.auth', JSON.stringify(session()));
+  tab.shared.values.set('casa.lastActivity', String(tab.clock.now() - 121 * MINUTE));
+  tab.controller.onStorage('casa.auth', 'x');
+  expect(tab.controller.getState()).toEqual(signedOut());
+});
+
+test('a refusal about an old session leaves a new one alone (finding 4)', async () => {
+  const { controller, auth, shared } = await signedInTab();
+  auth.refreshSession = async () => {
+    shared.values.set('casa.auth', JSON.stringify(session('other-tab')));
+    return { data: { session: null }, error: new AuthApiError('x', 400, 'session_expired') };
+  };
+  expect(await controller.refresh()).toMatchObject({ kind: 'token', token: 'other-tab' });
+  expect(shared.values.has('casa.auth')).toBe(true);
 });

@@ -143,6 +143,34 @@ describe('the widget', () => {
     expect(t.seen.at(-1)).toEqual({ status: 'unavailable' });
   });
 
+  test('reset() says there is no token any more (finding 9)', async () => {
+    const t = await mounted();
+    t.options().callback('used');
+    t.widget.reset();
+    expect(t.seen.at(-1)).toEqual({ status: 'ready' });
+  });
+
+  test('"Try again" works after the script stalled', async () => {
+    const page = fakePage();
+    const seen: TurnstileStatus[] = [];
+    const widget = mountTurnstile({
+      siteKey: 'site',
+      container: {},
+      narrow: false,
+      load: createScriptLoader(page.doc, page.win),
+      onStatus: (status) => seen.push(status),
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen.at(-1)).toEqual({ status: 'unavailable' });
+    widget.retry();
+    expect(page.scripts).toHaveLength(2);
+    expect(page.scripts[0]!.removed).toBe(true);
+    page.win.turnstile = fakeApi().api;
+    page.scripts[1]!.onload!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.at(-1)).toEqual({ status: 'ready' });
+  });
+
   test('reset, retry and remove', async () => {
     const t = await mounted();
     t.widget.reset();

@@ -57,9 +57,11 @@ export function createPasswordReset(deps: FlowDeps, tokenHash: string): Password
     // The library may have refreshed the tokens since the link was used.
     const current = (await caught(auth.getSession())).data.session ?? held.session;
     const result = await finishSignIn(deps, current, email);
-    if (result.kind === 'inactive') {
+    // Final answers: this temporary session will never be used.
+    if (result.kind === 'inactive' || result.kind === 'no_profile' || result.kind === 'unverified') {
+      held = null;
       await discard(auth);
-      await deps.session.end('inactive');
+      if (result.kind === 'inactive') await deps.session.end('inactive');
     }
     return result;
   }

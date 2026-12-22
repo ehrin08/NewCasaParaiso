@@ -48,8 +48,7 @@ export class SharedStorage {
 
 export class FakeMainAuth implements MainAuth {
   calls: string[] = [];
-  signOutError: unknown = null;
-  signOutThrows = false;
+  revokeFails = false;
   setSessionError: unknown = null;
   refreshResult: { session: AuthSession | null; error: unknown } | null = null;
   getSessionResult: { session: AuthSession | null; error: unknown } | null = null;
@@ -64,6 +63,12 @@ export class FakeMainAuth implements MainAuth {
     const raw = this.storage.getItem('casa.auth');
     return raw ? (JSON.parse(raw) as AuthSession) : null;
   }
+
+  /** As services.ts does it: away from the shared storage. */
+  revoke = async (tokens: { access_token: string }) => {
+    this.calls.push(`revoke ${tokens.access_token}`);
+    if (this.revokeFails) throw new Error('offline');
+  };
 
   private emit(event: string) {
     for (const listener of this.listeners) listener(event);
@@ -93,15 +98,6 @@ export class FakeMainAuth implements MainAuth {
     return { error: null };
   }
 
-  async signOut(options: { scope: 'local' }) {
-    this.calls.push(`signOut ${options.scope}`);
-    if (this.signOutThrows) throw new Error('offline');
-    if (this.signOutError) return { error: this.signOutError };
-    this.storage.removeItem('casa.auth');
-    this.emit('SIGNED_OUT');
-    return { error: null };
-  }
-
   onAuthStateChange(callback: (event: string) => void) {
     this.calls.push('subscribe');
     this.listeners.push(callback);
@@ -123,7 +119,7 @@ export function openTab(shared = new SharedStorage(), clock = new Clock()) {
   let controller: SessionController | null = null;
   const storage = shared.forTab(tab, (key, value) => controller?.onStorage(key, value));
   const auth = new FakeMainAuth(storage);
-  controller = createSessionController({ auth, storage, now: clock.now });
+  controller = createSessionController({ auth, storage, now: clock.now, revoke: auth.revoke });
   return { controller, auth, storage, shared, clock };
 }
 
@@ -216,6 +212,7 @@ export async function flowSetup(...replies: Reply[]) {
       signInWithPassword: (...a) => keep('signInWithPassword', a),
       verifyOtp: (...a) => keep('verifyOtp', a),
       getSession: async () => ({ data: { session: held }, error: null }),
+      setSession: (...a) => answer('setSession', a),
       updateUser: (...a) => answer('updateUser', a),
       signOut: (...a) => answer('signOut', a),
     };

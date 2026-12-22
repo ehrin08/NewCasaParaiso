@@ -1,7 +1,7 @@
 // Who is signed in, the inactivity sign-out, and keeping all tabs in step
 // (decision 0003, section 4). The clock, storage and client are passed in.
 
-import type { AuthSession, MainAuth, SessionResult } from './clients.ts';
+import type { AuthSession, MainAuth, SessionResult, SessionTokens } from './clients.ts';
 import { errorParts, isNetworkError } from './errors.ts';
 import { isExpired, shouldWrite } from './idle.ts';
 
@@ -30,8 +30,7 @@ export type TokenResult =
   /** Nobody is signed in. */
   | { kind: 'none' }
   | { kind: 'signed_out'; reason: Notice }
-  | { kind: 'unavailable' }
-  | { kind: 'rate_limited' };
+  | { kind: 'unavailable' };
 
 export interface SessionController {
   getState(): AuthState;
@@ -54,6 +53,15 @@ export interface SessionController {
   dismissNotice(): void;
 }
 
+function readTokens(stored: string): SessionTokens | null {
+  try {
+    const { access_token, refresh_token } = JSON.parse(stored) as Partial<SessionTokens>;
+    return access_token && refresh_token ? { access_token, refresh_token } : null;
+  } catch {
+    return null;
+  }
+}
+
 const isNotice = (value: unknown): value is Notice =>
   value === 'inactivity' || value === 'inactive' || value === 'ended';
 
@@ -61,13 +69,14 @@ export function createSessionController(deps: {
   auth: MainAuth;
   storage: KeyValueStorage;
   now: () => number;
+  /** Ends a session on the server. Must not read or write the shared storage. */
+  revoke: (tokens: SessionTokens) => Promise<unknown>;
 }): SessionController {
-  const { auth, storage, now } = deps;
+  const { auth, storage, now, revoke } = deps;
   const listeners = new Set<() => void>();
   let state: AuthState = { status: 'loading' };
   /** A reason heard from another tab before this one saw the session go. */
   let heardNotice: Notice | null = null;
-  let ending: Promise<void> | null = null;
 
   const hasSession = () => storage.getItem(SESSION_KEY) !== null;
 
@@ -88,37 +97,38 @@ export function createSessionController(deps: {
 
   /** Brings the state in line with what is stored. */
   function sync() {
-    if (ending) return;
-    if (hasSession()) setSignedIn();
-    else if (state.status !== 'signed_out') setSignedOut(heardNotice);
-  }
-
-  async function removeSession() {
-    try {
-      const { error } = await auth.signOut({ scope: 'local' });
-      if (error) storage.removeItem(SESSION_KEY);
-    } catch {
-      storage.removeItem(SESSION_KEY);
+    if (!hasSession()) {
+      if (state.status !== 'signed_out') setSignedOut(heardNotice);
+    } else if (!isExpired(now(), storage.getItem(ACTIVITY_KEY))) {
+      // An idle session is left for check() to end, so its notice is not lost.
+      setSignedIn();
     }
   }
 
+  /**
+   * Signs out. The stored session goes first, at once, so that a reload or another
+   * tab cannot pick it up again however slow the network is. The server is told
+   * afterwards, away from the shared storage: the library's own signOut refreshes
+   * first, and would then remove and revoke whatever another tab had signed in to.
+   */
   function end(notice: Notice | null, checkEmail: string | null = null): Promise<void> {
     setSignedOut(notice, checkEmail);
-    if (ending) return ending;
     // Even with nothing stored: the library removes a refused session itself.
     if (notice) {
       storage.setItem(REASON_KEY, notice);
       storage.removeItem(REASON_KEY);
     }
-    if (!hasSession()) return Promise.resolve();
-    ending = removeSession().finally(() => {
-      ending = null;
-    });
-    return ending;
+    const stored = storage.getItem(SESSION_KEY);
+    if (stored !== null) {
+      storage.removeItem(SESSION_KEY);
+      const tokens = readTokens(stored);
+      // Not awaited. Offline, the server session stays until a password reset.
+      if (tokens) void revoke(tokens).catch(() => {});
+    }
+    return Promise.resolve();
   }
 
   async function check(): Promise<'none' | 'active' | 'expired'> {
-    if (ending) await ending;
     if (!hasSession()) {
       sync();
       return 'none';
@@ -138,6 +148,7 @@ export function createSessionController(deps: {
     if (status === 'expired') return { kind: 'signed_out', reason: 'inactivity' };
     if (status === 'none') return { kind: 'none' };
 
+    const before = storage.getItem(SESSION_KEY);
     const { data, error } = await ask();
     if (data.session && !error) {
       return {
@@ -146,11 +157,13 @@ export function createSessionController(deps: {
         email: data.session.user.email ?? '',
       };
     }
-    const { name, status: httpStatus } = errorParts(error);
-    // Another tab changed the session while this one was refreshing it.
-    if (name === 'AuthRefreshDiscardedError') return token(() => auth.getSession());
+    const { name } = errorParts(error);
     if (name === 'AuthRetryableFetchError' || isNetworkError(error)) return { kind: 'unavailable' };
-    if (httpStatus === 429) return { kind: 'rate_limited' };
+    // Another tab changed the session meanwhile: the answer was about the old one.
+    const after = storage.getItem(SESSION_KEY);
+    if (name === 'AuthRefreshDiscardedError' || (after !== null && after !== before)) {
+      return token(() => auth.getSession());
+    }
     const reason = heardNotice ?? 'ended';
     await end(reason);
     return { kind: 'signed_out', reason };
@@ -166,11 +179,12 @@ export function createSessionController(deps: {
     },
     start() {
       const hadSession = hasSession();
-      // Before subscribing: subscribing makes the library load, and maybe refresh, the session.
+      // The idle check comes first. The client refreshes nothing until it is asked or
+      // subscribed to, and subscribing does refresh an expired token.
       void check();
       const { data } = auth.onAuthStateChange((event) => {
         // If that first load found the stored session refused, say that it ended.
-        if (event === 'INITIAL_SESSION' && hadSession && !hasSession() && !ending) {
+        if (event === 'INITIAL_SESSION' && hadSession && !hasSession()) {
           void end(state.status === 'signed_out' && state.notice ? state.notice : 'ended');
         } else {
           sync();
@@ -180,7 +194,6 @@ export function createSessionController(deps: {
     },
     check,
     async recordActivity() {
-      if (ending) return;
       if (!hasSession()) return sync();
       const stored = storage.getItem(ACTIVITY_KEY);
       // Check before recording, or the first click after sleep would revive the session.
@@ -193,7 +206,6 @@ export function createSessionController(deps: {
     getToken,
     refresh: () => token(() => auth.refreshSession()),
     async handOver(session) {
-      if (ending) await ending;
       // The time first: otherwise the idle check could see a session without one.
       storage.setItem(ACTIVITY_KEY, String(now()));
       const { error } = await auth.setSession({

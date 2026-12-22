@@ -81,6 +81,16 @@ test('an inactive account never reaches the main client and gets the notice', as
   expect(t.controller.getState()).toMatchObject({ status: 'signed_out', notice: 'inactive' });
 });
 
+test.each(['no_profile', 'email_unverified'])(
+  '%s is final: the temporary session is ended, with no inactive notice (finding 8)',
+  async (code) => {
+    const t = await setup(fail(403, code));
+    await t.reset.save(password);
+    expect(t.log).toContain('temp.signOut');
+    expect(t.controller.getState()).toMatchObject({ notice: null });
+  },
+);
+
 test('two presses at once use the link once', async () => {
   const t = await setup();
   const [first, second] = await Promise.all([t.reset.save(password), t.reset.save(password)]);

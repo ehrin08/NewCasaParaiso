@@ -60,12 +60,21 @@ describe('section 6 table: sign up, resend and forgot password', () => {
     expect(mapEmailSendError('recover', error)).toEqual({ kind: 'sent' });
   });
 
-  test('a refused password is a field message on sign up only', () => {
+  test('only a weak password is a password problem', () => {
     const weak = new AuthWeakPasswordError('weak', 422, ['length']);
-    const invalid = api(400, 'validation_failed');
     expect(mapEmailSendError('signUp', weak)).toEqual({ kind: 'password_rejected' });
-    expect(mapEmailSendError('signUp', invalid)).toEqual({ kind: 'password_rejected' });
-    expect(mapEmailSendError('resend', invalid)).toEqual({ kind: 'error', reference });
+  });
+
+  test('validation_failed is about the email (finding 6)', () => {
+    const invalid = api(400, 'validation_failed');
+    expect(mapEmailSendError('signUp', invalid)).toEqual({ kind: 'email_invalid' });
+    expect(mapEmailSendError('resend', invalid)).toEqual({ kind: 'sent' });
+    expect(mapEmailSendError('recover', invalid)).toEqual({ kind: 'sent' });
+  });
+
+  test.each([501, 520, 524, 530, 599])('status %i is "unavailable" (finding 7)', (status) => {
+    expect(mapEmailSendError('signUp', down(status))).toEqual({ kind: 'unavailable' });
+    expect(mapSignInError(down(status))).toEqual({ kind: 'unavailable' });
   });
 });
 

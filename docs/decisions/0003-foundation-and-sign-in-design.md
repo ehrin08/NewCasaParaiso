@@ -244,7 +244,7 @@ These rows extend the "Function by role" table in the handover (answers N5).
 | Forgot password | `resetPasswordForEmail(email, { captchaToken })` | Yes |
 | Save a new password | `verifyOtp({ token_hash, type: 'recovery' })`, then `updateUser({ password })` | No |
 | Refresh | Done by the library | No |
-| Sign out | `signOut({ scope: 'local' })` | No |
+| Sign out | `setSession(...)` then `signOut({ scope: 'local' })`, on a temporary client | No |
 
 **Why not through the Worker?** Anyone can call Supabase directly with the public key, so a detour protects nothing. It would also make every visitor share the Worker's IP limit, unless the Worker held the secret key ([forwarding](https://supabase.com/docs/guides/auth/rate-limits)).
 
@@ -306,8 +306,8 @@ Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/si
 3. Check at start-up before anything is shown and before any token refresh; on `visibilitychange`, `focus` and `pageshow`; every 15 seconds; and before every API call.
 4. Always read the stored time again before signing out, so an idle tab cannot sign out an active one (AC-35).
 5. A session with a missing, unreadable or future time (over 1 minute ahead) counts as expired.
-6. To expire: `signOut({ scope: 'local' })`, store the reason, and show Sign in with the message. Other tabs hear it from the library or a `storage` event, and find no session at their next action.
-7. If sign-out reports an error, remove the stored session anyway.
+6. To sign out, for any reason: store the reason, remove `casa.auth` from local storage at once, and show Sign in with the message. Other tabs hear it from a `storage` event, and find no session at their next action.
+7. Then tell the server, through a temporary client that cannot touch the shared storage. The main client's own `signOut` is not used: it refreshes first, and can then remove and revoke a session another tab has just signed in to. If the server cannot be told, the browser is still signed out.
 
 | API answer | The app |
 | --- | --- |

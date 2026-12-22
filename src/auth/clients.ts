@@ -1,7 +1,7 @@
 // The two Supabase clients (decision 0003, section 4), and the parts of each that
 // this app uses. Tests stand in for these parts.
 
-import { createClient, type SupportedStorage } from '@supabase/supabase-js';
+import { AuthClient, type SupportedStorage } from '@supabase/supabase-js';
 import type { AuthConfig } from './config.ts';
 import { SESSION_KEY } from './session.ts';
 
@@ -9,6 +9,11 @@ export interface AuthSession {
   access_token: string;
   refresh_token: string;
   user: { email?: string };
+}
+
+export interface SessionTokens {
+  access_token: string;
+  refresh_token: string;
 }
 
 export interface SessionResult {
@@ -20,8 +25,7 @@ export interface SessionResult {
 export interface MainAuth {
   getSession(): Promise<SessionResult>;
   refreshSession(): Promise<SessionResult>;
-  setSession(tokens: { access_token: string; refresh_token: string }): Promise<{ error: unknown }>;
-  signOut(options: { scope: 'local' }): Promise<{ error: unknown }>;
+  setSession(tokens: SessionTokens): Promise<{ error: unknown }>;
   onAuthStateChange(callback: (event: string) => void): {
     data: { subscription: { unsubscribe(): void } };
   };
@@ -55,41 +59,54 @@ export interface TemporaryAuth {
       | { token_hash: string; type: 'recovery' },
   ): Promise<SessionResult>;
   getSession(): Promise<SessionResult>;
+  /** Only for revoking a session that has been signed out here. */
+  setSession(tokens: SessionTokens): Promise<{ error: unknown }>;
   updateUser(attributes: { password: string }): Promise<{ error: unknown }>;
   signOut(options: { scope: 'local' }): Promise<{ error: unknown }>;
 }
 
+// The library keeps a session only on a failure it would retry. Its answer to a 429 on
+// a refresh is to delete the session, so the main client is told 503 instead.
+const keepSessionOnLimit =
+  (fetch: typeof globalThis.fetch): typeof globalThis.fetch =>
+  async (input, init) => {
+    const response = await fetch(input, init);
+    return response.status === 429 && String(input).includes('/auth/v1/token')
+      ? new Response(null, { status: 503 })
+      : response;
+  };
+
+// AuthClient, not createClient: that one subscribes as it is built, which refreshes an
+// expired token before the idle check has run.
 export function createSupabaseClients(
   config: AuthConfig,
   deps: { storage: SupportedStorage; fetch: typeof fetch },
 ): { main: MainAuth; temporary: () => TemporaryAuth } {
-  const create = (auth: Parameters<typeof createClient>[2] & object) =>
-    createClient(config.supabaseUrl, config.supabaseKey, {
-      ...auth,
-      global: { fetch: deps.fetch },
-    }).auth;
-
-  const main = create({
-    auth: {
-      storageKey: SESSION_KEY,
-      storage: deps.storage,
-      persistSession: true,
+  const create = (
+    options: ConstructorParameters<typeof AuthClient>[0],
+    fetch: typeof globalThis.fetch,
+  ) =>
+    new AuthClient({
+      ...options,
+      url: `${config.supabaseUrl}/auth/v1`,
+      headers: { apikey: config.supabaseKey },
       autoRefreshToken: false,
       detectSessionInUrl: false,
-    },
-  });
+      fetch,
+    });
+
+  const main = create(
+    { storageKey: SESSION_KEY, storage: deps.storage, persistSession: true },
+    keepSessionOnLimit(deps.fetch),
+  );
 
   let count = 0;
   const temporary = () =>
-    create({
-      auth: {
-        // Its own key each time, so two never share anything.
-        storageKey: `${SESSION_KEY}.temporary-${++count}`,
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    });
+    // Its own key each time, so two never share anything.
+    create(
+      { storageKey: `${SESSION_KEY}.temporary-${++count}`, persistSession: false },
+      deps.fetch,
+    );
 
   return { main, temporary };
 }

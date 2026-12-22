@@ -127,6 +127,8 @@ describe('other answers', () => {
     [503, 'unavailable', 'unavailable'],
     [502, 'x', 'unavailable'],
     [504, 'x', 'unavailable'],
+    [501, 'x', 'unavailable'],
+    [522, 'x', 'unavailable'],
     [418, 'x', 'internal'],
   ])('%i gives %s with the server code', async (status, code, kind) => {
     const { api, controller } = await setup(fail(status, code));

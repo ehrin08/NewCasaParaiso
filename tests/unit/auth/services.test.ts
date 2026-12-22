@@ -1,5 +1,5 @@
 // The real supabase-js library against a stand-in for the network. Nothing is contacted.
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readConfig } from '../../../src/auth/config.ts';
 import { createAuthServices } from '../../../src/auth/services.ts';
 import { Clock, MINUTE, SharedStorage } from './fakes.ts';
@@ -49,7 +49,7 @@ function sessionBody(secondsLeft = 900) {
   };
 }
 
-type Route = (body: Record<string, unknown>) => Response;
+type Route = (body: Record<string, unknown>) => Response | Promise<Response>;
 
 function setup(routes: Record<string, Route>, shared = new SharedStorage(), clock = new Clock()) {
   const requests: { path: string; body: Record<string, unknown> }[] = [];
@@ -62,8 +62,11 @@ function setup(routes: Record<string, Route>, shared = new SharedStorage(), cloc
     if (!route) throw new TypeError(`no stand-in for ${path}`);
     return route(body);
   };
-  const storage = shared.forTab({});
+  // Storage events from the other tabs sharing this storage.
+  let heard: ((key: string, value: string | null) => void) | null = null;
+  const storage = shared.forTab({}, (key, value) => heard?.(key, value));
   const services = createAuthServices(env, { storage, fetch, now: clock.now });
+  heard = services.session.onStorage;
   return { services, requests, shared, clock, paths: () => requests.map((r) => r.path) };
 }
 
@@ -156,20 +159,21 @@ describe('with the real library', () => {
     await t.services.actions.signIn(signIn);
     await t.services.actions.signOut();
     expect(t.shared.values.has('casa.auth')).toBe(false);
-    expect(t.paths()).toContain('/logout');
+    await expect.poll(() => t.paths()).toContain('/logout');
   });
 
   test('start-up after 120 idle minutes does not show a signed-in state', async () => {
     const shared = new SharedStorage();
     const clock = new Clock();
-    shared.values.set('casa.auth', JSON.stringify(sessionBody()));
+    shared.values.set('casa.auth', JSON.stringify(sessionBody(-60)));
     shared.values.set('casa.lastActivity', String(clock.now() - 121 * MINUTE));
     const t = setup(signInRoutes, shared, clock);
     t.services.session.start();
     expect(t.services.session.getState()).toMatchObject({ notice: 'inactivity' });
-    await t.services.session.check();
+    // The old session is still revoked on the server, without being stored again.
+    await expect.poll(() => t.paths()).toContain('/logout');
     expect(shared.values.has('casa.auth')).toBe(false);
-    expect(t.paths()).toEqual(['/logout']);
+    expect(shared.log).not.toContain('set casa.auth');
   });
 
   test('start-up with a session the server has ended says so', async () => {
@@ -187,5 +191,140 @@ describe('with the real library', () => {
       .poll(() => t.services.session.getState())
       .toMatchObject({ status: 'signed_out', notice: 'ended' });
     expect(shared.values.has('casa.auth')).toBe(false);
+  });
+});
+
+const never = () => new Promise<Response>(() => {});
+
+function held() {
+  let release!: (response: Response) => void;
+  const response = new Promise<Response>((resolve) => (release = resolve));
+  return { route: () => response, release };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+/** A browser whose stored session is as given. */
+function stored(secondsLeft: number, idleMinutes = 0) {
+  const shared = new SharedStorage();
+  const clock = new Clock();
+  shared.values.set('casa.auth', JSON.stringify(sessionBody(secondsLeft)));
+  shared.values.set('casa.lastActivity', String(clock.now() - idleMinutes * MINUTE));
+  return { shared, clock };
+}
+
+afterEach(() => vi.useRealTimers());
+
+test('a 429 on refresh with an expired token keeps the session and shows 503 (finding 1)', async () => {
+  vi.useFakeTimers();
+  const { shared, clock } = stored(-60);
+  const t = setup({ '/token': () => supabaseError(429, 'over_request_rate_limit') }, shared, clock);
+  t.services.session.start();
+  const result = t.services.api.getMe();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await result).toMatchObject({ kind: 'unavailable' });
+  expect(shared.values.has('casa.auth')).toBe(true);
+  expect(t.services.session.getState()).toEqual({ status: 'signed_in' });
+});
+
+test('a 429 on signing in is still the limit message', async () => {
+  const t = setup({ '/token': () => supabaseError(429, 'over_request_rate_limit') });
+  expect(await t.services.actions.signIn(signIn)).toEqual({ kind: 'rate_limited' });
+});
+
+test('building the services sends nothing, even for an old session (finding 2)', async () => {
+  const { shared, clock } = stored(-60, 121);
+  const t = setup(signInRoutes, shared, clock);
+  await settle();
+  expect(t.paths()).toEqual([]);
+  expect(shared.log).toEqual([]);
+});
+
+test('a sign-out on a stalled network is not undone by a reload (finding 3)', async () => {
+  const { shared, clock } = stored(-60);
+  const a = setup({ '/token': never }, shared, clock);
+  void a.services.actions.signOut();
+  await settle();
+  const reloaded = setup({ '/token': never }, shared, clock);
+  reloaded.services.session.start();
+  expect(reloaded.services.session.getState()).toMatchObject({ status: 'signed_out' });
+});
+
+describe('a sign-out still under way does not touch a new sign-in (finding 4)', () => {
+  async function signInElsewhere(shared: SharedStorage, clock: Clock) {
+    const b = setup(signInRoutes, shared, clock);
+    b.services.session.start();
+    await settle();
+    expect(await b.services.actions.signIn(signIn)).toMatchObject({ kind: 'signed_in' });
+    return { b, session: shared.values.get('casa.auth'), time: shared.values.get('casa.lastActivity') };
+  }
+
+  test.each([
+    ['the logout request fails slowly', 900, '/logout'],
+    ['the old token is still being refreshed', -60, '/token'],
+  ])('%s', async (_name, secondsLeft, path) => {
+    const { shared, clock } = stored(secondsLeft);
+    const slow = held();
+    const a = setup({ ...signInRoutes, [path]: slow.route }, shared, clock);
+    void a.services.actions.signOut();
+    await settle();
+
+    const other = await signInElsewhere(shared, clock);
+    slow.release(
+      path === '/logout' ? supabaseError(400, 'bad_request') : Response.json(sessionBody()),
+    );
+    await settle();
+
+    expect(shared.values.get('casa.auth')).toBe(other.session);
+    expect(shared.values.get('casa.lastActivity')).toBe(other.time);
+    expect(other.b.services.session.getState()).toEqual({ status: 'signed_in' });
+  });
+});
+
+test('both tabs show the inactivity notice when the token had expired (finding 5)', async () => {
+  const { shared, clock } = stored(900);
+  const a = setup(signInRoutes, shared, clock);
+  const b = setup(signInRoutes, shared, clock);
+  a.services.session.start();
+  b.services.session.start();
+  await settle();
+  shared.values.set('casa.auth', JSON.stringify(sessionBody(-60)));
+  clock.advance(121 * MINUTE);
+
+  await a.services.session.check();
+  await settle();
+
+  const notice = { status: 'signed_out', notice: 'inactivity' };
+  expect(a.services.session.getState()).toMatchObject(notice);
+  expect(b.services.session.getState()).toMatchObject(notice);
+});
+
+describe('requests give up after 15 seconds', () => {
+  const stalledBody = () => new Response(new ReadableStream({ start() {} }), { status: 200 });
+
+  test.each<[string, Record<string, Route>]>([
+    ['Supabase gives no answer', { '/token': never }],
+    ['our API gives no answer', { ...signInRoutes, '/api/me': never }],
+    ['the body never ends', { ...signInRoutes, '/api/me': stalledBody }],
+  ])('%s', async (_name, routes) => {
+    vi.useFakeTimers();
+    const t = setup(routes);
+    let result: unknown = 'waiting';
+    void t.services.actions.signIn(signIn).then((r) => (result = r));
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(result).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(result).toMatchObject({ kind: 'unavailable' });
+  });
+
+  test('a stalled refresh is still retried by the library and keeps the session', async () => {
+    vi.useFakeTimers();
+    const { shared, clock } = stored(-60);
+    const t = setup({ '/token': never }, shared, clock);
+    const result = t.services.session.getToken();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await result).toEqual({ kind: 'unavailable' });
+    expect(t.paths().filter((path) => path === '/token').length).toBeGreaterThan(1);
+    expect(shared.values.has('casa.auth')).toBe(true);
   });
 });

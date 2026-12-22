@@ -53,17 +53,26 @@ export function createScriptLoader<S extends ScriptElement>(
 ): () => Promise<TurnstileApi> {
   let loading: Promise<TurnstileApi> | null = null;
   return () => {
+    // A script given up on may still have arrived later.
+    if (win.turnstile) return Promise.resolve(win.turnstile);
     loading ??= new Promise<TurnstileApi>((resolve, reject) => {
       const script = doc.createElement('script');
       const failed = () => {
+        clearTimeout(timer);
         script.remove();
         loading = null;
         reject(new Error('The security check could not load.'));
       };
       script.src = SCRIPT_URL;
       script.async = true;
-      script.onload = () => (win.turnstile ? resolve(win.turnstile) : failed());
+      script.onload = () => {
+        if (!win.turnstile) return failed();
+        clearTimeout(timer);
+        resolve(win.turnstile);
+      };
       script.onerror = failed;
+      // A stalled script raises neither event, and would block every later try.
+      const timer = setTimeout(failed, LOAD_TIMEOUT_MS);
       doc.head.appendChild(script);
     });
     return loading;
@@ -105,7 +114,7 @@ export function mountTurnstile(deps: {
     const startAgain = (status: 'expired' | 'failed') => {
       if (!live()) return;
       report({ status });
-      reset();
+      resetWidget();
     };
 
     report({ status: 'loading' });
@@ -147,8 +156,15 @@ export function mountTurnstile(deps: {
       });
   }
 
-  function reset() {
+  function resetWidget() {
     if (widgetId !== null) api?.reset(widgetId);
+  }
+
+  function reset() {
+    if (widgetId === null) return;
+    resetWidget();
+    // The old token is used up: say so, or the form would keep it.
+    deps.onStatus({ status: 'ready' });
   }
 
   function remove() {

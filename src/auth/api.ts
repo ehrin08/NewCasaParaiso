@@ -1,29 +1,18 @@
 // Our API client, and the "API answer to app behaviour" table
 // (decision 0003, sections 3 and 4).
 
-import type { Home, HomeResponse, MeResponse } from '../../shared/api.ts';
+import type { ErrorCode, Home, HomeResponse, MeResponse } from '../../shared/api.ts';
 import { ROLE_HOME } from '../../shared/roles.ts';
 import { newReference } from './errors.ts';
 import type { SessionController, TokenResult } from './session.ts';
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-type Refusal =
-  | 'unauthenticated'
-  | 'account_inactive'
-  | 'email_unverified'
-  | 'no_profile'
-  | 'forbidden'
-  | 'not_found'
-  | 'rate_limited'
-  | 'internal'
-  | 'unavailable';
-
 // One object type per kind, so that handling a kind removes it from the union.
-type Refused<Kind> = Kind extends Refusal ? { kind: Kind; reference: string } : never;
+type Refused<Kind> = Kind extends ErrorCode ? { kind: Kind; reference: string } : never;
 
 /** An answer as the server gave it, before the app reacts to it. */
-export type RawAnswer<T> = { kind: 'ok'; data: T } | Refused<Refusal>;
+export type RawAnswer<T> = { kind: 'ok'; data: T } | Refused<ErrorCode>;
 
 /** What a screen receives. Each `reference` is for the error page or alert. */
 export type ApiResult<T> =
@@ -62,7 +51,7 @@ function kindFor(status: number, code: unknown) {
   }
   if (status === 404) return 'not_found';
   if (status === 429) return 'rate_limited';
-  if (status === 502 || status === 503 || status === 504) return 'unavailable';
+  if (status > 500) return 'unavailable';
   return 'internal';
 }
 
