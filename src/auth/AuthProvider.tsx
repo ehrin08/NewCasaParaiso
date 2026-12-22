@@ -1,0 +1,59 @@
+// Gives the screens the auth state, the actions and the API client. The logic is in
+// the plain modules; this only connects it to React and the browser.
+
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { attachBrowserEvents } from './browser.ts';
+import { type LinkKind, readLinkToken } from './link.ts';
+import { type AuthServices, createAuthServices } from './services.ts';
+
+const AuthContext = createContext<AuthServices | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [services] = useState(() =>
+    createAuthServices(import.meta.env, {
+      storage: window.localStorage,
+      fetch: (input, init) => window.fetch(input, init),
+      now: () => Date.now(),
+    }),
+  );
+
+  useEffect(() => {
+    const stop = services.session.start();
+    const detach = attachBrowserEvents(services.session, window, document);
+    return () => {
+      detach();
+      stop();
+    };
+  }, [services]);
+
+  return <AuthContext value={services}>{children}</AuthContext>;
+}
+
+export function useAuth() {
+  const services = useContext(AuthContext);
+  if (!services) throw new Error('useAuth needs an AuthProvider around it.');
+  const state = useSyncExternalStore(services.session.subscribe, services.session.getState);
+  return {
+    state,
+    actions: services.actions,
+    api: services.api,
+    turnstileSiteKey: services.turnstileSiteKey,
+    /** Call on every page change. Clicks, keys, touches and scrolls are already counted. */
+    recordActivity: services.session.recordActivity,
+    /** Call when a notice has been shown and the person moves on. */
+    dismissNotice: services.session.dismissNotice,
+  };
+}
+
+/** The token from an email link, read once and removed from the address bar. */
+export function useLinkToken(kind: LinkKind): string | null {
+  const [token] = useState(() => readLinkToken(window, kind));
+  return token;
+}
