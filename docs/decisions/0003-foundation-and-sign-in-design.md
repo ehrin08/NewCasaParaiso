@@ -1,0 +1,606 @@
+# 0003: Foundation and sign-in design
+
+- **Status:** Accepted by the user. A security review of this design is still to come, before building
+- **Date:** 2026-12-22
+- **Builds:** [requirements](../requirements/foundation-and-sign-in.md) ("AC-n", "R-n") and [screen spec](../design/foundation-and-sign-in.md) ("UI n")
+- **Follows:** [0001](0001-stack.md) and [0002](0002-pre-build-decisions.md), which win over the handover
+
+Nothing here has been run. Facts from outside carry a link and were read on 2026-12-22. "Source" means the public Supabase Auth code, read on its `master` branch; the version hosted for `casa-test` may differ. **Unconfirmed** items are tested first (section 14).
+
+## Decisions made by the user
+
+The user approved the plan on 2026-12-22, with all four recommendations below. For Q1 the sender is a Gmail account with an app password, added before final testing. They also approved the "Spa specialist" label, the darker focus ring and input borders, and the business name as text in the top bar ([screen spec](../design/foundation-and-sign-in.md)).
+
+| # | Choice | Recommendation |
+| --- | --- | --- |
+| Q1 | Supabase no longer lets new free projects edit email templates while they use its built-in email ([docs](https://supabase.com/docs/guides/auth/auth-email-templates#hosted-projects)). `casa-test` is new, so our safe links cannot be put in its emails. Add a free sender (custom SMTP) to `casa-test` now? | **Yes, before the manual email checks.** Building can start without it. Without it, AC-12, 13, 25, 26 and 27 cannot be checked by real email. It changes the test email line in 0002 |
+| Q2 | Approve the replacement wording in the next section | Yes |
+| Q3 | Build CAPTCHA now with test keys? (B3) | Yes, with Cloudflare Turnstile |
+| Q4 | Accept that a technical person who calls Supabase directly can still find out if an email has an account? Our screens never reveal it (section 6) | Yes. No design with the public key removes this |
+
+Decided here, no answer needed: package list, schema, API shape, sessions in browser storage, Playwright for browser tests, and everything else below.
+
+## Approved wording changes
+
+Already applied to the requirements and the screen spec.
+
+| Where | Problem | Replacement |
+| --- | --- | --- |
+| AC-11 | No maximum password. Supabase stops at 72 **bytes** | Add: "or over 72 bytes (72 plain letters; fewer with accents or emoji)" |
+| AC-13, UI 5.3 | Verifying on open lets a stranger's password survive (section 7) and lets email scanners use up the link | AC-13: "Opening that email's link within 60 minutes shows 'Confirm your email'. Entering the account's email and password there verifies the account, signs the person in and opens My appointments. Opening the link alone changes nothing." |
+| UI 5.3, states | Same | Replace "Checking" and "Success" with a form: heading "Confirm your email", text "Enter the email and password you signed up with.", Email, Password, CAPTCHA, button "Confirm email". Wrong details: "The email or password is not correct." then "If you did not choose this password, use Forgot password." with that link. Keep the expired, network and limit states; they appear after the button is pressed |
+| AC-18 | A used link with the right password is harmless | "Submitting a link that is expired or already used, for an account that is still unverified, shows the 'no longer valid' message and a way to get a new one, and makes no session. If the account is already verified, the right password signs the person in as usual." |
+| AC-27 | The link is checked at saving | "Saving a new password from a reset link that was already used changes nothing and shows the 'no longer valid' message." |
+| AC-32 | Same | "Saving from an expired link shows the 'no longer valid' message and saves nothing." |
+| UI 5.6, "Checking the link" and "Expired or used link" | A link cannot be tested without using it up | "The form shows at once. Whether the link is valid is known only when Save password is pressed. A link with missing parts shows 'Link not valid' at once." |
+| UI 5.1, password too long | 72 is bytes, not characters | "This password is too long. Use a shorter one." |
+| UI 5.8, 500 help line | A code made in the browser is not in our records | For codes starting `B-`: "Try again. If it keeps happening, tell the spa what you were doing." |
+
+### Answers to the screen spec, section 9
+
+| # | Answer |
+| --- | --- |
+| 1 | Yes. Both are status 429, but the codes differ: `over_request_rate_limit` is the request limit, `over_email_send_rate_limit` is the email limit ([codes](https://supabase.com/docs/guides/auth/debugging/error-codes)). A 429 with no code counts as a request limit |
+| 2 | Yes. Source checks CAPTCHA on sign-up, sign-in, recover **and** resend, but not on using a link, saving a password or refreshing |
+| 3 | One function turns every email-sending failure into the "sent" result. See section 6 |
+| 4 | Links point to our pages, not to Supabase, and opening one makes no call. See section 5 |
+| 5 | A scanner uses up nothing, because nothing happens until a form is submitted. A verified person who opens an old link and types the right password is signed in. Resend for a verified account sends nothing, so keep "Already verified? Sign in." |
+| 6 | 72 bytes. Source refuses more. The form measures `new TextEncoder().encode(password).length` |
+| 7 | Yes, code `same_password`. Show the UI 5.6 message on the field. The check does not apply to an unverified account whose old password was cleared |
+| 11 | Codes from our API are written to the Worker log. Codes made in the browser start with `B-` and are not recorded: a public "record this" address would need its own abuse protection |
+| 12 | Yes, with `script-src` and `frame-src` for `https://challenges.cloudflare.com` ([docs](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)). Flexible is at least 300 px wide and 65 px high; compact is 150 x 140 px ([docs](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/widget-configurations/)), so reserve 140 px below 340 px. At 360 px the card has about 304 px, which just fits. Test it under our policy |
+
+## 1. Repo, packages, scripts and local files
+
+One package, no workspaces.
+
+```
+index.html  package.json  vite.config.ts  wrangler.jsonc  tsconfig*.json
+eslint.config.js  vitest.config.ts  playwright.config.ts
+shared/    api.ts (contract types), roles.ts (role to home), security-headers.ts
+worker/    index.ts (Hono app), supabase.ts (calls api functions), errors.ts
+src/       main.tsx, app/ (routes, shells, error pages), auth/ (sessions,
+           Supabase calls, error mapping, CAPTCHA), pages/, styles/
+supabase/  config.toml, migrations/
+scripts/   lib/guard.ts, lib/super-admin.ts, db-push.ts, test-accounts.ts,
+           make-super-admin.ts, test-link.ts, check-no-secrets.ts
+tests/     unit/, api/, db/, e2e/
+docs/setup.md
+```
+
+**Runtime packages**
+
+| Package | Reason |
+| --- | --- |
+| `react`, `react-dom` | Screens (0001) |
+| `react-router` | About ten addresses, with Back button and reload |
+| `hono` | API (0001) |
+| `@supabase/supabase-js` | Browser sign-in, refresh and cross-tab events. The Worker does not use it; one `fetch` helper is enough |
+
+**Development packages**
+
+| Package | Reason |
+| --- | --- |
+| `vite`, `@vitejs/plugin-react`, `@cloudflare/vite-plugin`, `wrangler` | Build, and run the app and the Worker together ([tutorial](https://developers.cloudflare.com/workers/vite-plugin/tutorial/)) |
+| `typescript`, `@types/react`, `@types/react-dom`, `@types/node`, `@types/pg` | Types |
+| `eslint`, `typescript-eslint`, `eslint-plugin-react-hooks` | Lint |
+| `vitest` | Unit, API and database tests (0001) |
+| `@playwright/test` | Tabs, reload, Back button and headers need a real browser. Use the Edge already on Windows (`channel: 'msedge'`), so no browser download |
+| `pg` | Database tests and setup scripts. The secret key has no table rights, by design |
+| `supabase` | Migrations |
+
+Not used: form, data-fetching, CSS, CAPTCHA wrapper or `.env` libraries. Turnstile's own script needs one small component. Node reads env files itself.
+
+**Versions.** Pin exact versions and commit the lock file. `typescript-eslint` 8.77 accepts TypeScript below 6.1, while the newest TypeScript is 7.1, so pin TypeScript 6.0. This PC has Node 24.15, which meets the stated needs of the packages checked in the npm registry. React Router 8 and Hono 5 are recent major versions: read their current docs, not old examples.
+
+| Script | Does |
+| --- | --- |
+| `dev` | App and API on `http://localhost:5173`, fixed port |
+| `build` | Type-check, build, then `check-no-secrets` on `dist` |
+| `preview` | Serves the built app on `http://localhost:4173` |
+| `lint`, `typecheck` | ESLint; `tsc -b` |
+| `test` | Unit and API tests. No network, no keys |
+| `test:db` | Database tests, one at a time, on `casa-test` |
+| `test:e2e` | Builds, previews, runs browser tests one at a time |
+| `db:push`, `accounts:test`, `admin:make`, `test:link` | Guarded scripts (section 10) |
+
+**Local files.** All are ignored by Git. `docs/setup.md` lists the names, because `.dev.vars*` also ignores an example file.
+
+| File | Names | Secret? | Read by |
+| --- | --- | --- | --- |
+| `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY` | No. Anything with `VITE_` is public ([docs](https://vite.dev/guide/env-and-mode)) | Browser build |
+| `.dev.vars` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | No | Worker |
+| `.env.casa-test.local` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `TEST_ACCOUNT_PASSWORD` | **Yes** | Scripts and tests, with `node --env-file` |
+
+- **The Worker gets no secret key in this feature.** Nothing needs it yet.
+- Keep `.dev.vars` present. Without it, Wrangler reads `.env` files into the Worker instead ([docs](https://developers.cloudflare.com/workers/configuration/secrets/)).
+- `vite build` copies `.dev.vars` into the output for preview ([docs](https://developers.cloudflare.com/workers/vite-plugin/reference/secrets/)). It holds public values only, and `dist` is ignored.
+- Add to `.gitignore`: `node_modules/`, `dist/`, `.wrangler/`, `supabase/.temp/`, `test-results/`, `playwright-report/`, `*.tsbuildinfo`.
+
+`wrangler.jsonc`: `main` is `worker/index.ts`, `assets.not_found_handling` is `"single-page-application"` (AC-5), and `assets.run_worker_first` is `["/api/*"]`, so typing `/api/health` in a browser reaches the API and not the app page ([docs](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)).
+
+## 2. Migrations
+
+| Order | File name after the timestamp | Holds |
+| --- | --- | --- |
+| 1 | `foundation` | Schemas `app` and `api`, default privileges, schema usage, `app.touch_updated_at`, `api.health` |
+| 2 | `people` | `app.new_customer_code`, tables, row-level security, revokes, the two `auth.users` triggers |
+| 3 | `access` | `app.require_role`, `app.get_me`, `app.get_home`, their `api` halves, grants |
+
+**Tables.** Only what this feature uses. Later features add their own columns.
+
+| Table | Columns |
+| --- | --- |
+| `app.profiles` | `id uuid` key (no foreign key, as in the handover), `name varchar(255)`, `email text`, `phone varchar(30)` null, `role` with the five-value check, `is_active`, `created_at`, `updated_at`. Unique `lower(email)`. Unique `role` where `role = 'super_admin'` |
+| `app.customers` | `id` identity, `user_id` unique, not null, to `profiles` (restrict), `customer_code` unique, `deleted_at`, dates |
+| `app.therapists` | `id` identity, `user_id` unique, not null, to `profiles` (restrict), `is_bookable`, `deleted_at`, dates |
+
+Guests, birthdays, notes and online-booking blocks wait for customer records, which also adds invariant U3. **U4 is code, not a constraint:** any change of role must change the customer or therapist record in the same transaction.
+
+### Problems found in the handover SQL
+
+| # | Problem | Fix |
+| --- | --- | --- |
+| 1 | `alter default privileges` covers only objects made later by the **same database role** | Write `for role postgres`. Supabase says functions made by migrations belong to `postgres` ([docs](https://supabase.com/docs/guides/auth/managing-user-data)). A test reads the real owner and rights |
+| 2 | That line also closes functions `postgres` makes in **other** schemas ([docs](https://supabase.com/docs/guides/api/securing-your-api)) | Wanted here. The booking feature must check that `btree_gist` still works |
+| 3 | "Run this revoke only once" is easy to get wrong later | Each migration names each new function: revoke from all, then grant |
+| 4 | Phone is 30 in the form and 50 in the table, and the trigger **cuts** a long phone, which makes a wrong number | Column is 30. A longer phone is stored as empty. A longer name is cut at 255 |
+| 5 | Someone calling Supabase directly can send any name | Control characters become spaces, spaces are trimmed, and an empty name falls back to the part before the `@` |
+| 6 | A trigger error cancels the sign-up | The only expected failures are a missing email and a leftover profile. A sign-up without an email **should** fail; phone and anonymous sign-in are off |
+| 7 | With no foreign key, deleting a sign-in leaves its profile, and the same email can then never sign up | Clean-up deletes customer or therapist, then profile, then sign-in. Never delete a user only in the dashboard. Account deletion must free the email first |
+| 8 | "Not verified" is also the answer when the profile is missing | Separate reasons, because the screens differ |
+| 9 | The super admin step commits even when it changes 0 rows | Exactly one row, or roll back (section 10) |
+| 10 | `require_role` reads `auth.users` as `postgres` | **Unconfirmed**, but the documented trigger pattern needs similar access. Supabase may change columns there, so only `require_role` and the setup scripts read that table |
+| 11 | `raise exception` gives the Worker only text to go on | Add a fixed reason in `detail`. `PT401` and `PT403` become those statuses ([PostgREST](https://docs.postgrest.org/en/v13/references/errors.html)) |
+| 12 | `service_role` loses all table rights | Keep that. Tests use `DATABASE_URL` |
+| 13 | Unused parts: `btree_gist`, number counters, `pad4`, `legacy_id`, team page and deletion columns | Left out |
+| 14 | Setup says `supabase db push`. In the current CLI that targets the **local** database | Use `supabase db push --remote` ([CLI](https://supabase.com/llms/cli.txt)) |
+
+**The sign-up trigger's core**
+
+```sql
+v_name  := btrim(regexp_replace(coalesce(new.raw_user_meta_data ->> 'name', ''),  '[[:cntrl:]]+', ' ', 'g'));
+v_phone := btrim(regexp_replace(coalesce(new.raw_user_meta_data ->> 'phone', ''), '[[:cntrl:]]+', ' ', 'g'));
+insert into app.profiles (id, name, email, phone)
+values (new.id,
+        left(coalesce(nullif(v_name, ''), split_part(new.email, '@', 1)), 255),
+        lower(new.email),
+        case when char_length(v_phone) between 1 and 30 then v_phone end);
+insert into app.customers (user_id) values (new.id);
+```
+
+It never reads a role. The second trigger keeps `profiles.email` equal to a changed sign-in email, because a signed-in person can ask Supabase for that change directly.
+
+**Access functions**
+
+```sql
+create function app.require_role(variadic p_roles text[]) returns app.profiles
+language plpgsql stable security definer set search_path = '' as $$
+declare v_me app.profiles;
+begin
+  if auth.uid() is null then
+    raise exception 'Please sign in.' using errcode = 'PT401', detail = 'unauthenticated';
+  end if;
+  select p.* into v_me from app.profiles p where p.id = auth.uid();
+  if not found then
+    raise exception 'You do not have access to this page.' using errcode = 'PT403', detail = 'no_profile';
+  end if;
+  if not exists (select 1 from auth.users u
+                 where u.id = v_me.id and u.email_confirmed_at is not null) then
+    raise exception 'Please confirm your email first.' using errcode = 'PT403', detail = 'email_unverified';
+  end if;
+  if not v_me.is_active then
+    raise exception 'This account is inactive. Please contact an administrator.'
+      using errcode = 'PT403', detail = 'account_inactive';
+  end if;
+  if not (v_me.role = any (p_roles)) then
+    raise exception 'You do not have access to this page.' using errcode = 'PT403', detail = 'forbidden';
+  end if;
+  return v_me;
+end; $$;
+```
+
+| Function | Returns (json) | May run |
+| --- | --- | --- |
+| `api.health()` | `true`. Reads no table, so it has no `app` half | `anon` |
+| `api.get_me()` and `app.get_me()` | `name`, `role` | `authenticated`; any of the five roles, own record |
+| `api.get_home(p_home text)` and `app.get_home(...)` | `home`, `name`, `role` | `authenticated`; roles by home, section 3 |
+| `app.require_role(...)`, trigger functions, `app.new_customer_code()` | | Nobody. Called as the owner |
+
+These rows extend the "Function by role" table in the handover (answers N5).
+
+## 3. API contract
+
+### Straight from the browser to Supabase Auth
+
+| Action | Call | CAPTCHA token |
+| --- | --- | --- |
+| Sign up | `signUp({ email, password, options: { data: { name, phone }, captchaToken } })` | Yes |
+| Send it again | `resend({ type: 'signup', email, options: { captchaToken } })` | Yes |
+| Sign in; step 1 of confirming | `signInWithPassword({ email, password, options: { captchaToken } })` | Yes |
+| Confirm an email | `verifyOtp({ token_hash, type: 'email' })` | No |
+| Forgot password | `resetPasswordForEmail(email, { captchaToken })` | Yes |
+| Save a new password | `verifyOtp({ token_hash, type: 'recovery' })`, then `updateUser({ password })` | No |
+| Refresh | Done by the library | No |
+| Sign out | `signOut({ scope: 'local' })` | No |
+
+**Why not through the Worker?** Anyone can call Supabase directly with the public key, so a detour protects nothing. It would also make every visitor share the Worker's IP limit, unless the Worker held the secret key ([forwarding](https://supabase.com/docs/guides/auth/rate-limits)).
+
+### Through the Worker
+
+All JSON, all `GET`. The token goes in `Authorization: Bearer <access token>`.
+
+| Endpoint | Token | 200 response | Other statuses |
+| --- | --- | --- | --- |
+| `/api/health` | No | `{ "status": "ok" }` | 503 |
+| `/api/me` | Yes | `{ "name": string, "role": Role }` | 401, 403, 429, 500, 503 |
+| `/api/home/:home` | Yes | `{ "home": Home, "name": string, "role": Role }` | 401, 403, 404, 429, 500, 503 |
+| Any other `/api/*` | | | 404 |
+
+| `Home` | Page address | Roles |
+| --- | --- | --- |
+| `admin` | `/admin` | `super_admin`, `admin` |
+| `reception` | `/reception` | `receptionist` |
+| `therapist` | `/therapist` | `therapist` |
+| `appointments` | `/my-appointments` | `customer` |
+
+Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/sign-up`, `/check-email`, `/confirm-email`, `/forgot-password`, `/reset-password`. Anything else shows 404.
+
+**Errors** always have this shape, plus an `X-Reference-Code` header with the same code:
+
+```json
+{ "error": { "code": "forbidden", "message": "You do not have access to this page.", "reference": "7KQ2M9XA" } }
+```
+
+| Status | `code` | From |
+| --- | --- | --- |
+| 401 | `unauthenticated` | No bearer token, or the database API answers 401 |
+| 403 | `forbidden`, `account_inactive`, `email_unverified`, `no_profile` | The `details` of a `PT403`. Any other 403 is `forbidden` |
+| 404 | `not_found` | Unknown address or home |
+| 429 | `rate_limited` | The database API answers 429 |
+| 500 | `internal` | Anything else, or a Worker error |
+| 503 | `unavailable` | No connection, no answer in 5 seconds, or a 5xx from Supabase's gateway |
+
+- Messages come from a fixed list in the Worker. Supabase's text is never passed on.
+- `/api/health` gives 200 only for a real `true`. Every other result is 503.
+- The reference is 8 random capital letters and digits, without look-alikes. The Worker logs reference, time, route, status and code. Never tokens, emails or names.
+
+**How AC-42 is refused.** The Worker calls `/rest/v1/rpc/get_home` with the public key in `apikey`, the person's token and `Content-Profile: api`. The database API checks the token's signature and expiry. `app.get_home` then calls `require_role` with that home's roles. The Worker decides nothing about roles, so calling Supabase directly gives the same refusal. A wrong home name reaches nobody's data and returns 404.
+
+## 4. Sessions
+
+| Topic | Design |
+| --- | --- |
+| Where | Local storage, key `casa.auth`, written by the Supabase library. All tabs share it. No cookies |
+| Main client | `persistSession: true`, `autoRefreshToken: false`, `detectSessionInUrl: false`. Start and stop refreshing by hand, after the idle check |
+| Temporary client | Sign-in, confirming and resetting use a second client that keeps nothing (`persistSession: false`, its own storage key). Its session goes to the main client only after `/api/me` returns 200. So an inactive person never has a usable session in the browser (AC-22, AC-30) |
+| Access token life | 15 minutes (900 seconds) |
+| Role | Never stored. Each home page asks `/api/home/...` each time it opens, so a changed role or a switched-off account counts at once |
+
+**Inactivity**
+
+1. `casa.lastActivity` in local storage holds the time of the last click, key, touch, scroll or page change. Write it at most every 15 seconds. Background refreshes do not count.
+2. **Check before recording.** Every activity handler first tests whether 120 minutes have passed. Otherwise the first click after sleep would revive an expired session.
+3. Check at start-up before anything is shown and before any token refresh; on `visibilitychange`, `focus` and `pageshow`; every 15 seconds; and before every API call.
+4. Always read the stored time again before signing out, so an idle tab cannot sign out an active one (AC-35).
+5. A session with a missing, unreadable or future time (over 1 minute ahead) counts as expired.
+6. To expire: `signOut({ scope: 'local' })`, store the reason, and show Sign in with the message. Other tabs hear it from the library or a `storage` event, and find no session at their next action.
+7. If sign-out reports an error, remove the stored session anyway.
+
+| API answer | The app |
+| --- | --- |
+| 401 with a stored session | Refresh once and repeat. If refused, clear the session: "Your session has ended. Please sign in again." If the network failed, 503 page and stay signed in |
+| 401 without a session | 401 page |
+| 403 `account_inactive` | Clear the session, Sign in with the inactive message |
+| 403 `email_unverified` | Clear the session, Check your email |
+| 403 `no_profile` | 403 page with "Sign out" |
+| 403 `forbidden` | 403 page, still signed in |
+
+**After a reset,** source shows that saving a password ends every other session of that person. The other browser cannot refresh, so it is out within 15 minutes (AC-31). A token already issued keeps working until then.
+
+**What this cannot protect against**
+
+- A token copied out of the browser is not stopped by the inactivity rule. The access token dies in 15 minutes, but a copied refresh token works until sign-out, a reset, or the account is switched off.
+- Someone with the unlocked device, or anyone who can edit local storage, can extend the 120 minutes.
+- A malicious script on our page could read the tokens. The content security policy is the main defence.
+- If sign-out happens offline, the server session stays until a later reset.
+- Session time limits on the server need the Pro plan ([docs](https://supabase.com/docs/guides/auth/sessions)).
+
+## 5. Email links
+
+**Templates** use our own page and the token hash, which Supabase documents ([docs](https://supabase.com/docs/guides/auth/auth-email-templates)):
+
+| Template | Link |
+| --- | --- |
+| Confirm sign up | `{{ .SiteURL }}/confirm-email#token_hash={{ .TokenHash }}` |
+| Reset password | `{{ .SiteURL }}/reset-password#token_hash={{ .TokenHash }}` |
+
+- The part after `#` is not sent to any server. The page reads it, then removes it from the address bar, before loading Turnstile.
+- **Any device:** the token needs nothing from the browser that asked for it. During local development the link points to `localhost`, so it opens only on this PC. Check a real phone after the first deployment.
+- **Scanners:** opening the page uses nothing up.
+- **Life:** one setting, "Email OTP Expiration", covers both. Set 3600 seconds.
+
+**Confirm email** (after pressing the button)
+
+| Step | Result | Next |
+| --- | --- | --- |
+| 1. Sign in with the typed email and password | `invalid_credentials` | Wrong details message. **The link is not used** |
+| | Success | Already verified. Continue as a normal sign-in |
+| | `email_not_confirmed` | The password is right. Go to step 2 |
+| 2. `verifyOtp` with the link | `otp_expired` | "No longer valid" |
+| | Session for a **different** email | Discard it and show "no longer valid". This stops someone's link from signing a victim in to the wrong account |
+| | Session for the typed email | `/api/me`, then home |
+
+**Reset password** (after pressing Save): `verifyOtp`, `updateUser`, `/api/me`, then home. If `updateUser` fails (same password, network), keep the temporary session in memory so the person can press Save again. Closing the page then loses the link, and they ask for a new one.
+
+**Never use the default `{{ .ConfirmationURL }}` link with real customers.** It verifies as soon as anyone or anything opens it. Checking both templates is a launch gate for `casa-prod`.
+
+**Tests without email:** the admin call `generateLink` returns `hashed_token` and, from source, sends nothing. Tests build the page address from it. `npm run test:link` does the same for a person: it opens the page in the browser and does not print the link.
+
+## 6. Never revealing accounts
+
+What Supabase answers, from source unless linked:
+
+| Call | No account | Verified account | Unverified account |
+| --- | --- | --- | --- |
+| Sign up | 200, account made, email sent | 200 with a made-up user and an **empty `identities` list**. Nothing changes, no email | 200 and a new email. **The first password stays.** Within 60 seconds: 429 `over_email_send_rate_limit` |
+| Same, built-in email, not a team address | 400 `email_address_not_authorized`, **and the account is not created** | 200 | 400 |
+| Recover | 200 | 200 and an email, or an email error | Same as verified |
+| Resend | 200 | 200, no email | 200 and an email, or an email error |
+| Sign in, wrong password | 400 `invalid_credentials` | Same | Same |
+| Sign in, right password | | Session | 400 `email_not_confirmed` |
+
+So the raw answers do differ. One function, `src/auth/errors.ts`, decides what the screens show:
+
+| Supabase answer | Sign up, resend, recover | Sign in, confirm |
+| --- | --- | --- |
+| Success | "Sent" screen. Never look at `identities` | As section 5 |
+| `over_email_send_rate_limit`, `email_address_not_authorized`, `user_already_exists`, or a 500 whose message starts with "Error sending" | **Same "sent" screen** | n/a |
+| `email_address_invalid` | Sign up: email field message. Others: "sent" | n/a |
+| `over_request_rate_limit`, or 429 without a code | 429 text | 429 text |
+| `captcha_failed` | CAPTCHA message | CAPTCHA message |
+| `weak_password`, or `validation_failed` on sign-up | Field message | n/a |
+| `invalid_credentials`, `user_banned` | n/a | "The email or password is not correct." |
+| Network error, 502, 503, 504 | 503 text | 503 text |
+| Anything else | 500 text with a `B-` code | Same |
+
+**Consequences**
+
+- On `casa-test` with built-in email, a non-team sign-up shows "Check your email" but **no account exists**. Developers must know this.
+- When the email limit is hit in real use, a new customer sees "Check your email" but was not saved, so "Send it again" cannot help. They must sign up again. The real sender's limit must therefore be high enough. This is the price of hiding.
+- The "Error sending" text is matched by words. If Supabase changes it, the screen shows the 500 text, which could hint at an account during an email outage only.
+- **Remaining leak:** someone reading raw answers, or timing them, can tell accounts apart. CAPTCHA and IP limits slow this down. Hiding it fully would need sign-up to stop using the public key.
+- `user_banned` is returned **before** the password is checked, so a ban reveals an account. This feature bans nobody. The user accounts feature should switch `is_active` off and end sessions, and reconsider the handover's ban.
+
+## 7. Sign-up with someone else's email
+
+**The attack.** A stranger signs up with Ana's email and a password only the stranger knows. Ana gets the email and opens the link.
+
+| Way in | Does the stranger's password survive? |
+| --- | --- |
+| Supabase's default link | **Yes.** Source confirms the email and leaves the password |
+| Ana signs up again with her own password | **Yes.** Source keeps the first password and ignores hers |
+| Ana uses "Forgot password?" | No. She sets a new one. The newest release (v2.200.0) also clears any password set before the email was verified |
+
+**Prevention.** Our confirm page uses the link only after the password is proven right (section 5). Ana does not know the stranger's password, so the account stays unverified and the stranger stays locked out. The page sends her to "Forgot password?", which proves the email and replaces the password. The stranger never sees the link. No extra table, trigger or secret key is needed.
+
+**Left over**
+
+- The name and phone the stranger typed stay on the profile. Ana cannot fix them until My profile exists, which must come before real customers.
+- This depends on the custom templates. With default links the attack works.
+- Google sign-in, if ever added, needs its own check.
+
+## 8. CAPTCHA
+
+**Recommendation: build now, with Turnstile.**
+
+| Question | Answer |
+| --- | --- |
+| Always-pass test keys? | Yes. Site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`, on any domain including `localhost` ([docs](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)). They are public, not secrets |
+| Do they work with Supabase? | By source, yes: Supabase passes the secret to Cloudflare and checks only `success`. **Unconfirmed** until the dashboard accepts the test secret |
+| Automated tests | Browser tests use the test site key. Node tests send `XXXX.DUMMY.TOKEN.XXXX`, the documented dummy token |
+| Configuration | Secret in the Supabase dashboard. Site key in `VITE_TURNSTILE_SITE_KEY`. No site key means no widget and no token |
+| Launch | Real site key and secret for `casa-prod`. Test keys protect nothing |
+
+The component loads Cloudflare's script only on pages that need it, renders explicitly, and resets after each submit. Confirming an email uses one token, for the sign-in step.
+
+## 9. Security headers
+
+`shared/security-headers.ts` is the only place they are written. A few lines in `vite.config.ts` use it to write `_headers` into the client build, with the real project address. The Worker imports the same file. Both are needed, because `_headers` does not apply to Worker answers ([docs](https://developers.cloudflare.com/workers/static-assets/headers/)).
+
+| Header | Pages and files | API |
+| --- | --- | --- |
+| `X-Content-Type-Options` | `nosniff` | Same |
+| `X-Frame-Options` | `SAMEORIGIN` | Same |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Same |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Same |
+| `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` | Same |
+| `Content-Security-Policy` | Below | `default-src 'none'; frame-ancestors 'none'` |
+| `Cache-Control` | Cloudflare default | `private, no-store` on **every** API answer |
+| `Strict-Transport-Security` | Not yet (AC-59) | Not yet |
+
+```
+default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self';
+img-src 'self'; font-src 'self'; connect-src 'self' https://<project-ref>.supabase.co;
+frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none';
+form-action 'self'; frame-ancestors 'self'
+```
+
+It is one line in the real file. The build fails if the project address is missing or is not a plain `https` address.
+
+- Set Vite's `assetsInlineLimit` to 0, so small images do not become `data:` addresses.
+- No inline scripts or styles in `index.html`, and no `style` attributes (UI 1).
+- **Development:** `npm run dev` leaves out the content security policy on pages, because Vite's live reload adds inline scripts. The other headers may be missing on pages there too. API answers have them all. Browser tests always run on the built app, where the policy is real.
+- Any policy violation fails the browser tests.
+
+## 10. Super admin step, test accounts and the guard
+
+**Guard (`scripts/lib/guard.ts`).** The first line of every script and database or browser test that touches Supabase.
+
+1. The `casa-test` project ref is a constant in the code. It is not secret; it is part of the public address.
+2. `SUPABASE_URL` must be exactly `https://<ref>.supabase.co`.
+3. `DATABASE_URL` must be the user `postgres.<ref>` on a `*.pooler.supabase.com` host, or the host `db.<ref>.supabase.co`.
+4. Anything else, or a missing value, stops with "Refused: this is not casa-test." It never prints the value.
+
+`db:push` runs the guard, then `supabase db push --remote=<ref>`. It does not rely on which project is linked. The CLI asks for confirmation itself.
+
+**Super admin step.** `npm run admin:make` asks for the email when run and does not store or print it. In one transaction it:
+
+1. sets `super_admin` on the active profile whose sign-in has that email and is verified;
+2. deletes that person's customer record;
+3. commits only if exactly one profile changed. Otherwise it rolls back and prints "0 accounts changed."
+
+A second super admin breaks the unique index: roll back and print "There is already an owner account." The work is a function without its own commit, so tests can roll it back. At launch, a separate reviewed change allows `casa-prod`.
+
+**Test accounts.** `npm run accounts:test` makes `owner`, `admin`, `reception`, `therapist`, `customer`, `inactive` and `unverified`, all at `@casa-test.invalid`, an ending that can never receive mail. It uses the admin API with `email_confirm`, so nothing is sent. It creates only what is missing, resets the password to `TEST_ACCOUNT_PASSWORD`, then sets role, active flag and customer or therapist record in one transaction. `owner` uses the super admin function. A second run changes nothing else.
+
+`check-no-secrets` looks in Git-tracked files and `dist` for `sb_secret_`, older `service_role` tokens and database addresses with a password. It prints file names only.
+
+## 11. Tests
+
+| Type | Runs on | Covers |
+| --- | --- | --- |
+| **U** Unit | Vitest in Node | Validation, idle rules with a fake clock, error mapping, headers, guard, `check-no-secrets` |
+| **A** API | Vitest, Hono's request helper, a stand-in for Supabase | Status mapping, error shape, headers, timeouts |
+| **D** Database | Vitest on `casa-test`, one file at a time | Rights, triggers, functions, real Auth and data API answers |
+| **E** Browser | Playwright with Edge on the built app, one worker | Screens, tabs, sessions, headers. Supabase answers are replaced where a real one would send email |
+| **M** Manual | A person | Real email, setup, look and feel |
+
+**One shared database**
+
+- D and E runs take a Postgres advisory lock first, so two people cannot run at once. This needs the **session** pooler (port 5432), not the transaction pooler.
+- Each test makes its own accounts, `t-<run>-<n>@casa-test.invalid`, and removes them afterwards. The next run also removes leftovers over an hour old.
+- Tests that switch an account off or change a role use their own accounts, not the shared seven.
+- Super admin tests move `owner` aside, run and **roll back** in one transaction.
+- Sign in once per role and reuse the session. The limits are 30 link checks per 5 minutes and bursts of 30 sign-ins per IP address ([limits](https://supabase.com/docs/guides/auth/rate-limits)).
+
+| AC | Type | Note |
+| --- | --- | --- |
+| 1, 2, 7 | M | AC-7 is tried first |
+| 3 | A, D | |
+| 4 | A | Wrong address, timeout, error body |
+| 5 | E | |
+| 6 | U | |
+| 8, 9 | D | Real tokens for five roles, plus none. Also as the database roles directly |
+| 10 | A, D | |
+| 11 | U, E | |
+| 12 | M | Needs Q1 |
+| 13 | M, E | E uses a generated link |
+| 14, 15 | D | Real sign-up path through `generateLink` |
+| 16 | D, E | D: real call for a verified account, which sends nothing. E: stand-ins for the rest |
+| 17 | U, E | Stand-ins |
+| 18 | D, E | A used link is real. An expired one is a stand-in |
+| 19 to 22 | E | AC-21 and 22 also D |
+| 23 | E | Includes the browser's Back cache |
+| 24 | U, E | Stand-in 429 |
+| 25, 26, 27 | M, E | E uses generated links |
+| 28 | D, E | D: unknown email is real. Others are stand-ins |
+| 29, 30, 31 | D, E | AC-31: the other browser's refresh is refused at once |
+| 32 | E | Stand-in |
+| 33 to 37 | U, E | Fake clock, two tabs |
+| 38 | E, D | |
+| 39 to 41 | E | |
+| 42 | A, D | All 20 role and home pairs, no token, bad token, and directly at Supabase |
+| 43, 44, 45 | E | |
+| 46, 47, 48 | D | Rolled back |
+| 49, 50 | M | |
+| 51, 52 | E, A | |
+| 53, 54 | M | |
+| 55, 56 | D | Runs the script twice |
+| 57 | D | Counts test records after a run |
+| 58 | U | Wrong addresses for both values |
+| 59 | A, E | Every screen, with no policy violation |
+| 60 | A | |
+
+## 12. Dashboard checklist for `casa-test`
+
+For the user. Names come from the linked docs; a label may differ slightly on screen. Check that the project name says **casa-test** before every change. Never paste keys into chat.
+
+**Before building**
+
+| # | Where | Do |
+| --- | --- | --- |
+| 1 | Authentication > Users | Check the list is empty. If not, stop and tell the Project Manager |
+| 2 | [Authentication > Sign In / Providers](https://supabase.com/dashboard/project/_/auth/providers) | Allow new users to sign up: on. Anonymous sign-ins: off. Manual linking: off |
+| 3 | Same page, **Email** | Confirm email: on. Secure email change: on. Minimum password length: 8. Email OTP Expiration: 3600. Required characters: none. Save |
+| 4 | Same page, other providers | Phone and all others: off |
+| 5 | [Authentication > Sessions](https://supabase.com/dashboard/project/_/auth/sessions) | Access token (JWT) expiry: 900. If it is not there, look under Project Settings, JWT Keys (place **unconfirmed**) |
+| 6 | [Authentication > URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration) | Site URL: `http://localhost:5173`. Remove any other redirect addresses; our links do not use them |
+| 7 | [Authentication > Attack Protection](https://supabase.com/dashboard/project/_/auth/protection) | CAPTCHA: on, Turnstile, with the test **secret** from section 8 |
+| 8 | [Authentication > Multi-Factor](https://supabase.com/dashboard/project/_/auth/mfa) | App authenticator (TOTP): off if the page allows it. We do not use it, and someone holding a stolen session could use it to block a password reset |
+| 9 | [Authentication > Rate Limits](https://supabase.com/dashboard/project/_/auth/rate-limits) | Leave as they are |
+| 10 | [Settings > API Keys](https://supabase.com/dashboard/project/_/settings/api-keys/) | Copy the publishable key (`sb_publishable_...`) and the secret key (`sb_secret_...`) into the files below. Turn off the older `anon` and `service_role` keys |
+| 11 | **Connect** button, **Session pooler** | Copy the address (port 5432) and put the database password in it. Encode special characters in the password, for example `@` as `%40` |
+
+**After the first migration** (schema `api` must exist first)
+
+| # | Where | Do |
+| --- | --- | --- |
+| 12 | [Data API settings](https://supabase.com/dashboard/project/_/integrations/data_api/settings) | Exposed schemas: add `api`; remove `public` and `graphql_public`. "Automatically expose new tables": off. Save |
+
+**If Q1 is yes**
+
+| # | Where | Do |
+| --- | --- | --- |
+| 13 | [Authentication > SMTP](https://supabase.com/dashboard/project/_/auth/smtp) | Turn on custom SMTP and enter the sender's details here only |
+| 14 | [Authentication > Email Templates](https://supabase.com/dashboard/project/_/auth/templates) | In "Confirm sign up" and "Reset password", replace the link address with the ones in section 5 |
+
+**What goes where**
+
+| File, in the project folder | The user puts in |
+| --- | --- |
+| `.env.local` | Project URL, publishable key, Turnstile test **site** key |
+| `.dev.vars` | Project URL, publishable key |
+| `.env.casa-test.local` | Project URL, publishable key, **secret key**, session pooler address, and a made-up test password of 12 or more characters |
+
+Then run `npx supabase login` once.
+
+**Not available on the free plan:** session time limits, inactivity timeout and single session ([docs](https://supabase.com/docs/guides/auth/sessions)); leaked-password check ([docs](https://supabase.com/docs/guides/auth/password-security)); editing email templates on built-in email. Built-in email is limited to 2 an hour on **every** plan ([docs](https://supabase.com/docs/guides/auth/auth-smtp)).
+
+## 13. Build order
+
+| # | Task | Owner | May touch | After |
+| --- | --- | --- | --- | --- |
+| 1 | Scaffold: packages, config, scripts, `.gitignore`, empty app and Worker, `shared/api.ts` and `shared/roles.ts` copied from section 3 | devops-docs | Root config files, `index.html`, `shared/api.ts`, `shared/roles.ts`, minimal `src/main.tsx` and `worker/index.ts` | Plan approval |
+| 2 | Guard, `db-push`, `check-no-secrets`, with tests | backend-dev | `scripts/`, `tests/unit/scripts/` | 1 |
+| 3 | Migration 1, then the "try first" list | backend-dev, with the user | `supabase/` | 2, checklist 1 to 11 |
+| 4 | Migrations 2 and 3, database tests | backend-dev | `supabase/`, `tests/db/` | 3, checklist 12 |
+| 5 | Super admin step, test accounts, `test-link` | backend-dev | `scripts/`, `tests/db/` | 4 |
+| 6 | Worker endpoints, errors, headers, `_headers` in the build | backend-dev | `worker/`, `shared/security-headers.ts`, `vite.config.ts`, `tests/api/` | 1. Uses stand-ins until 4 |
+| 7 | Styles, fonts, shells, form parts, error pages, routes | frontend-dev | `src/app/`, `src/styles/`, `src/pages/`, `public/`, `index.html`, `src/main.tsx` | 1 |
+| 8 | Session, idle rules, Supabase calls, error mapping, CAPTCHA | frontend-dev | `src/auth/`, `tests/unit/auth/` | 1 |
+| 9 | Auth screens and home pages | frontend-dev | `src/pages/`, `src/app/` | 7, 8 |
+| 10 | Browser tests | frontend-dev | `tests/e2e/`, `playwright.config.ts` | 5, 6, 9 |
+| 11 | `docs/setup.md`: install, local files, checklist, super admin step | devops-docs | `docs/setup.md`, `README.md` | 5 |
+| 12 | Code review, security review, QA | tech-lead, security-reviewer, qa-tester | Nothing | 10, 11 |
+
+- **In parallel:** the backend line (2, 3, 4, 5, 6) and the frontend line (7, 8, 9) share no files after task 1.
+- `package.json` and `shared/api.ts` change only through the Project Manager after task 1.
+- Task 6 can move ahead while the backend waits for the user's checklist.
+
+## 14. Risks, and what to try first
+
+**Try first,** in task 3 unless noted. Stop and report if one fails.
+
+| # | Try | If it fails |
+| --- | --- | --- |
+| 1 | `supabase link` and `npm run db:push` with Docker stopped | Run the same files with `pg`, recording them in the CLI's history table |
+| 2 | `postgres` can make a trigger on `auth.users` and read `email_confirmed_at` inside a function. Function rights are as planned | Redesign who creates profiles |
+| 3 | Turnstile's test secret is accepted by the dashboard, and the dummy token by sign-in | CAPTCHA off on `casa-test`; test the widget with stand-ins |
+| 4 | `generateLink` works for `@casa-test.invalid`, sends nothing, and its token works in `verifyOtp` | Another made-up domain, or tokens read from the database |
+| 5 | Unverified: right password gives `email_not_confirmed`, wrong gives `invalid_credentials`. **The confirm page and AC-21 depend on it** | Ask for a new password on the confirm page instead |
+| 6 | Reset on an unverified account verifies it, and the old password stops working | Security Reviewer decides before building the screen |
+| 7 | An `_headers` file made by the build is applied by `vite preview`, also on reloaded app addresses (task 6) | Write it to `public/` before the build, or serve pages through the Worker |
+| 8 | Turnstile works under our policy with no violation (task 8) | Allow only the exact source it needs |
+
+| Risk | Handling |
+| --- | --- |
+| Supabase changes how Auth behaves | Tests 4 to 6 stay in the database suite, so a change shows up |
+| Default email links reach real customers | Launch gate: custom sender and both templates, checked with a real email on a phone |
+| Someone reads tokens from the browser | Strict policy, few packages, 15-minute tokens |
+| `casa-test` is paused or offline | `npm test` needs no network. Resume the project by hand |
+| Tests hit the IP limits | One at a time, reused sessions |
+| A migration is wrong after it was pushed | Add a new one. Never edit a pushed file |
+| Test accounts have known emails | A strong local password. Made-up data only |
+
+**Checks left from 0001:** link and push are covered here. Seeds, reset, `btree_gist`, parallel booking and backup wait for their features, as N4 suggests.

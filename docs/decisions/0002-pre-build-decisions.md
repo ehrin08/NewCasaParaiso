@@ -12,7 +12,7 @@ The user answered the business questions for the spa. Items marked **Assumption*
 | Topic | Decision | Replaces |
 | --- | --- | --- |
 | Supabase projects | `casa-test` exists, in Singapore. `casa-prod` does not exist yet. It needs a spa-owned account or a freed project slot before launch. Never touch "ehrin08's Project", which is unrelated | [setup, sections 1 and 3](../handover/07-free-stack/setup.md) |
-| Test emails | Supabase's built-in email, which reaches only the organization's team members and has a low hourly limit. Automated tests use pre-confirmed, made-up accounts. A real sender (custom SMTP) is required before launch. **Assumption** | [settings list, Email](../handover/07-free-stack/settings-list.md), which relied on local Supabase to catch mail |
+| Test emails | Automated tests use pre-confirmed, made-up accounts. Before final testing, `casa-test` gets a custom sender: a Gmail account with an app password. Until then Supabase's built-in email applies. The user approved this with [0003](0003-foundation-and-sign-in-design.md), because built-in email cannot carry the app's own links. The launch sender is still open | [settings list, Email](../handover/07-free-stack/settings-list.md), which relied on local Supabase to catch mail |
 | Staff's first password | An invitation email with a link to set a password. "Forgot password?" is the backup | [notifications, Emails](../handover/03-rules/notifications-and-live-updates.md). [Accounts and security, Staff accounts](../handover/03-rules/accounts-and-security.md) stands |
 | Deployment | Ask the user every time, for test and production. No automatic deploys | [setup, section 3](../handover/07-free-stack/setup.md) |
 
