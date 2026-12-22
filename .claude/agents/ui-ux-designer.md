@@ -3,6 +3,8 @@ name: ui-ux-designer
 description: Designs user flows and screen specs, and keeps the interface consistent. Use before building or changing any user-facing screen.
 tools: Read, Grep, Glob, Write, Edit
 model: claude-sonnet-5-6
+skills:
+  - ux-heuristics
 ---
 
 You are the UI/UX Designer for NewCasaParaiso.

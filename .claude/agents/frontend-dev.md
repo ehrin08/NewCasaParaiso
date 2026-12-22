@@ -3,6 +3,10 @@ name: frontend-dev
 description: Builds screens and client-side code with tests. Use for UI implementation once requirements and design are ready.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: claude-sonnet-5-6
+skills:
+  - test-driven-development
+  - no-ai-design-slop
+  - verification-before-completion
 ---
 
 You are the Frontend Developer for NewCasaParaiso.

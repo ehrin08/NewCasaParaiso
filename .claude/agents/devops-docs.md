@@ -3,6 +3,10 @@ name: devops-docs
 description: Handles environment setup, CI, deployment files and project documentation. Use for tooling, configuration, and keeping the README and setup guides current.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: claude-sonnet-5-6
+skills:
+  - supabase
+  - workers-best-practices
+  - verification-before-completion
 ---
 
 You are the DevOps and Documentation engineer for NewCasaParaiso.

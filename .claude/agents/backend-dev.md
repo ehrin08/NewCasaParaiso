@@ -3,6 +3,13 @@ name: backend-dev
 description: Builds server, database and API code with tests. Use for backend implementation once requirements are ready.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: claude-sonnet-5-6
+skills:
+  - supabase
+  - supabase-postgres-best-practices
+  - hono
+  - workers-best-practices
+  - test-driven-development
+  - verification-before-completion
 ---
 
 You are the Backend Developer for NewCasaParaiso.
