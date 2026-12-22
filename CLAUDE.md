@@ -98,6 +98,17 @@ Decided by the user on 2026-12-22: React, Vite and TypeScript; Hono on Cloudflar
 
 Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It settles conflicts in the handover, adds rules for the single VIP Room, the cleaning gap, therapist privacy and staff invitations, and lists what is still open. Nail services are in `docs/requirements/nail-services.md`.
 
-## Before building
+## Building
 
-Write no app code until the user has approved the first round of work. Add the build, test and lint commands here when the project is scaffolded.
+Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`.
+
+| Command | Does |
+|---|---|
+| `npm ci` | Install the locked packages |
+| `npm run dev` | App and API on `http://localhost:5173` |
+| `npm run build`, `npm run preview` | Build, then serve the build on `http://localhost:4173` |
+| `npm run lint`, `npm run typecheck` | Check the code |
+| `npm test` | Unit and API tests. No network or keys |
+| `npm run check:secrets` | Check staged files for secrets. The PM runs it before every commit |
+
+`package.json` and `shared/api.ts` change only through the PM.
