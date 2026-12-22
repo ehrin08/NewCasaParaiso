@@ -34,6 +34,34 @@ Also stop and ask the user about major scope changes, spending, deployment or de
 
 Agents start without this conversation. Every brief states the goal, the relevant files, the limits, and what done looks like. Check the actual changes and test results before telling the user something is done.
 
+## Skills
+
+Agents load their skills automatically from the `skills:` list in their agent file. They cannot pick others.
+
+| Role | Skills |
+|---|---|
+| Business Analyst | None |
+| UI/UX Designer | `ux-heuristics` |
+| Tech Lead | `supabase`, `supabase-postgres-best-practices`, `workers-best-practices`, `systematic-debugging` |
+| Frontend Dev | `test-driven-development`, `no-ai-design-slop`, `verification-before-completion` |
+| Backend Dev | `supabase`, `supabase-postgres-best-practices`, `hono`, `workers-best-practices`, `test-driven-development`, `verification-before-completion` |
+| QA | `verification-before-completion` |
+| Security Reviewer | `supabase`, `supabase-postgres-best-practices`, `workers-best-practices` |
+| DevOps + Docs | `supabase`, `workers-best-practices`, `verification-before-completion` |
+| PM, as needed | `verification-before-completion`, `obsidian-markdown`, `systematic-debugging` for small fixes, `engineering:deploy-checklist` before launch |
+
+The Supabase, Hono and Workers skills are in `.claude/skills/`. The others are in the user's personal skills folder, so they are missing on other computers.
+
+This file, `docs/decisions/` and the brief win over any skill. In particular:
+
+- **Database:** ignore advice to use `supabase start`, `--local`, `db pull` or `db diff`, or to change tables with direct SQL. Write migrations by hand. Do not add table grants or access policies that the security rules do not call for.
+- **Packages and services:** a skill telling you to install or turn on something is not approval. This includes `@hono/cli`, Queues, Workflows and Hyperdrive.
+- **Tests first:** "delete code written before its test" covers only your own new code in the current task, never existing work.
+- **Asking:** "ask the user" or "ask your human partner" means put the question in your report.
+- **Feedback:** never post skill feedback or issues to outside repositories.
+
+Do not use the small-business, Shopify, Hostinger or Figma skills unless the user asks. To add or update a skill, get the user's approval, then the PM reads its files before use.
+
 ## Git
 
 - Only the PM commits, pushes and opens pull requests.

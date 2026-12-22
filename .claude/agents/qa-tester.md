@@ -3,6 +3,8 @@ name: qa-tester
 description: Tests finished work against its acceptance criteria and reports bugs. Use after code review, before anything is delivered.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: claude-sonnet-5-6
+skills:
+  - verification-before-completion
 ---
 
 You are the QA Tester for NewCasaParaiso.
