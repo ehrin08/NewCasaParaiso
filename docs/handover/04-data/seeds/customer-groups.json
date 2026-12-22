@@ -1,0 +1,117 @@
+[
+  {
+    "preset_key": "high_value",
+    "name": "High-value customer",
+    "description": "Visited in the last 90 days, 3 or more visits, ₱5,000 or more in total.",
+    "priority": 10,
+    "min_days_since_visit": null,
+    "max_days_since_visit": 90,
+    "min_visits": 3,
+    "max_visits": null,
+    "min_total_spent": 5000,
+    "max_total_spent": null,
+    "ranking_scores": {
+      "r_score_min": 4,
+      "r_score_max": 5,
+      "f_score_min": 4,
+      "f_score_max": 5,
+      "m_score_min": 4,
+      "m_score_max": 5
+    },
+    "reward_addon_code": "vip-room",
+    "recommended_tier_code": "platinum",
+    "is_active": true
+  },
+  {
+    "preset_key": "loyal",
+    "name": "Loyal customer",
+    "description": "Visited in the last 60 days, 4 or more visits.",
+    "priority": 20,
+    "min_days_since_visit": null,
+    "max_days_since_visit": 60,
+    "min_visits": 4,
+    "max_visits": null,
+    "min_total_spent": null,
+    "max_total_spent": null,
+    "ranking_scores": {
+      "r_score_min": 3,
+      "r_score_max": 5,
+      "f_score_min": 4,
+      "f_score_max": 5,
+      "m_score_min": null,
+      "m_score_max": null
+    },
+    "reward_addon_code": "back-massage-30",
+    "recommended_tier_code": "gold",
+    "is_active": true
+  },
+  {
+    "preset_key": "at_risk",
+    "name": "At-risk customer",
+    "description": "2 or more visits, but none for 61 to 180 days.",
+    "priority": 30,
+    "min_days_since_visit": 61,
+    "max_days_since_visit": 180,
+    "min_visits": 2,
+    "max_visits": null,
+    "min_total_spent": null,
+    "max_total_spent": null,
+    "ranking_scores": {
+      "r_score_min": 1,
+      "r_score_max": 2,
+      "f_score_min": 3,
+      "f_score_max": 5,
+      "m_score_min": null,
+      "m_score_max": null
+    },
+    "reward_addon_code": "ventosa",
+    "recommended_tier_code": null,
+    "is_active": true
+  },
+  {
+    "preset_key": "inactive",
+    "name": "Inactive customer",
+    "description": "No visit for 181 days or more.",
+    "priority": 40,
+    "min_days_since_visit": 181,
+    "max_days_since_visit": null,
+    "min_visits": 1,
+    "max_visits": null,
+    "min_total_spent": null,
+    "max_total_spent": null,
+    "ranking_scores": {
+      "r_score_min": 1,
+      "r_score_max": 1,
+      "f_score_min": null,
+      "f_score_max": null,
+      "m_score_min": null,
+      "m_score_max": null
+    },
+    "reward_addon_code": "hot-stone",
+    "recommended_tier_code": null,
+    "is_active": true
+  },
+  {
+    "preset_key": "new_customer",
+    "name": "New customer",
+    "description": "One visit so far, in the last 30 days.",
+    "priority": 50,
+    "min_days_since_visit": null,
+    "max_days_since_visit": 30,
+    "min_visits": 1,
+    "max_visits": 1,
+    "min_total_spent": null,
+    "max_total_spent": null,
+    "ranking_scores": {
+      "r_score_min": 5,
+      "r_score_max": 5,
+      "f_score_min": 1,
+      "f_score_max": 1,
+      "m_score_min": null,
+      "m_score_max": null
+    },
+    "reward_addon_code": "hot-compress",
+    "recommended_tier_code": null,
+    "is_active": true
+  }
+]

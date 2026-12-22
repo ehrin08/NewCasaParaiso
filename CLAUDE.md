@@ -42,16 +42,19 @@ Agents start without this conversation. Every brief states the goal, the relevan
 
 ## Scope
 
-Work only in this folder. Do not read or borrow from the user's other projects.
+Work only in this folder. Do not read or borrow from the user's other projects. The old project connection was cut on 2026-12-22, so `C:\Casa Paraiso Final` and `C:\Casa Paraiso Handover` are off limits too.
 
-## Temporary: old project handoff
+## Handover
 
-Delete this section when the user says the connection is cut.
+`docs/handover/` is the input from the old app. Start at `docs/handover/00-START-HERE.md`.
 
-- `C:\Casa Paraiso Final` is the only outside source allowed. It is read-only: never change anything there.
-- Prefer its handoff documents. They may still be in progress, so confirm with the user that they are finished before relying on them.
-- Never open or copy its `.env` or any other secrets.
+- Do not edit it. Write new documents in `docs/requirements/`, `docs/design/` and `docs/decisions/`, and cite the handover file each rule came from. If they disagree, the newer document wins.
+- Give each agent only the handover files its task needs.
+- `docs/handover/08-reference-source/` is the old code, for lookup only. It exists only on this computer. Never commit it, and copy the outcome, not the code.
+- Never invent business facts. Items marked ASK CLIENT go to the user.
+- The old live site held no real data, so skip the handover's steps for rescuing and moving its data. The domain and launch steps still apply.
+- Its database SQL, setup commands and backup job have never been run. Test them before relying on them.
 
 ## Stack
 
-To be decided from the handoff. Add the build, test and lint commands here once it is chosen.
+Not decided yet. The handover proposes React, Cloudflare Workers and Supabase, but that is only a proposal. Write no app code until the user has decided both the stack and the first round of work. Then record the decision in `docs/decisions/` and add the build, test and lint commands here.

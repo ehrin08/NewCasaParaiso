@@ -1,0 +1,53 @@
+{
+  "editable_settings": {
+    "business_name": "Casa Paraiso Body and Wellness Spa",
+    "contact_email": null,
+    "contact_phone": null,
+    "business_address": "Barangay Cuta East, Santa Teresita, Batangas, Philippines",
+    "location_landmarks": "In front of Alfamart and PLDT; in the same building as BDO Network Bank.",
+    "facebook_url": "https://www.facebook.com/61579320037378",
+    "messenger_url": "https://m.me/61579320037378",
+    "map_url": "https://www.google.com/maps/search/?api=1&query=Casa+Paraiso+Body+%26+Wellness+Spa%2C+Cuta+East%2C+Santa+Teresita%2C+Batangas",
+    "company_history": null,
+    "default_payment_method": "Cash",
+    "commission_rate": 0.22,
+    "opens_at": "13:00",
+    "closes_at": "23:00",
+    "reward_validity_days": 90,
+    "gift_voucher_denominations": [300, 500, 1000],
+    "gift_voucher_default_expiry_months": 6,
+    "gift_voucher_combinable": false
+  },
+  "fixed_rules": {
+    "marketing_line": "Reserve your spot. You deserve this.",
+    "hours_summary": "Open every day",
+    "timezone": "Asia/Manila",
+    "payment_methods": ["Cash", "GCash", "Bank transfer", "Other"],
+    "booking_slot_minutes": 30,
+    "customer_booking_lead_time_minutes": 30,
+    "customer_booking_limits": {
+      "attempts_per_window": 3,
+      "attempt_window_minutes": 10,
+      "max_upcoming": 2,
+      "no_show_threshold": 2,
+      "no_show_lookback_days": 90
+    },
+    "reward_validity_options_days": [30, 60, 90, 180],
+    "new_customer_days": 30,
+    "membership_card_prefix": "CPBWS-",
+    "membership_expiring_soon_days": 30,
+    "gift_voucher_code_prefix": "CPGV-",
+    "customer_code_prefix": "CP-",
+    "appointment_number_prefix": "APT-",
+    "payment_number_prefix": "TRX-",
+    "list_page_size": 15,
+    "document_export_row_limit": 1000,
+    "history_import": {
+      "walk_in_customer_code": "IMPORT-WALKIN",
+      "walk_in_customer_name": "Walk-in (imported history)",
+      "max_rows": 2000,
+      "max_file_kilobytes": 2048
+    },
+    "error_report_retention_days": 30
+  }
+}

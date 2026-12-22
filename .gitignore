@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+.dev.vars*
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Old app code, for lookup on this computer only
+/docs/handover/08-reference-source/

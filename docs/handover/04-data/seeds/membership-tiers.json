@@ -1,0 +1,36 @@
+[
+  {
+    "code": "gold",
+    "name": "Gold",
+    "rank": 10,
+    "stars": 3,
+    "description": "10% off all services, a free 30-Minute Back Massage in the birth month, and a ₱100.00 referral reward.",
+    "service_discount_percent": 10,
+    "addon_discount_percent": 0,
+    "addon_discount_codes": [],
+    "vip_room_price": null,
+    "birthday_treat_label": "Free Back Massage",
+    "birthday_treat_addon_code": "back-massage-30",
+    "birthday_treat_service_slug": null,
+    "referral_reward_amount": 100.00,
+    "validity_months": 12,
+    "is_active": true
+  },
+  {
+    "code": "platinum",
+    "name": "Platinum",
+    "rank": 20,
+    "stars": 5,
+    "description": "15% off all services, 20% off Ventosa, Hot Compress and Hot Stone, a free Full Body Massage worth up to ₱499.00 in the birth month, a ₱100.00 referral reward, and the VIP Room for ₱100.00.",
+    "service_discount_percent": 15,
+    "addon_discount_percent": 20,
+    "addon_discount_codes": ["ventosa", "hot-compress", "hot-stone"],
+    "vip_room_price": 100.00,
+    "birthday_treat_label": "Full Body Massage",
+    "birthday_treat_addon_code": null,
+    "birthday_treat_service_slug": "gaia-touch",
+    "referral_reward_amount": 100.00,
+    "validity_months": 12,
+    "is_active": true
+  }
+]
