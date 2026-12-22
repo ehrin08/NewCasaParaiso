@@ -1,0 +1,42 @@
+[
+  {
+    "code": "ventosa",
+    "name": "Ventosa",
+    "description": null,
+    "duration_minutes": 0,
+    "price": 200.00,
+    "is_active": true
+  },
+  {
+    "code": "hot-compress",
+    "name": "Hot Compress",
+    "description": null,
+    "duration_minutes": 0,
+    "price": 200.00,
+    "is_active": true
+  },
+  {
+    "code": "hot-stone",
+    "name": "Hot Stone",
+    "description": null,
+    "duration_minutes": 0,
+    "price": 200.00,
+    "is_active": true
+  },
+  {
+    "code": "back-massage-30",
+    "name": "30-Minute Back Massage",
+    "description": null,
+    "duration_minutes": 30,
+    "price": 299.00,
+    "is_active": true
+  },
+  {
+    "code": "vip-room",
+    "name": "VIP Room",
+    "description": null,
+    "duration_minutes": 0,
+    "price": 200.00,
+    "is_active": true
+  }
+]

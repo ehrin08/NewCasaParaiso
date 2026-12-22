@@ -1,0 +1,6 @@
+# The old app's code is here for lookup on this computer only. Keep it out of the new repository.
+/08-reference-source/
+
+# Real names and pay. This folder must never be placed here, but ignore it if it is.
+/PRIVATE-business-records/
+*.csv

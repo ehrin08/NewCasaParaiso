@@ -1,0 +1,56 @@
+[
+  {
+    "slug": "gaia-touch",
+    "name": "GAIA TOUCH",
+    "description": "Signature Full Body Massage with Swedish, Shiatsu, and Traditional Hilot techniques.",
+    "duration_minutes": 60,
+    "price": 499.00,
+    "is_active": true,
+    "listed_inclusions": ["Signature Full Body Massage", "Swedish", "Shiatsu", "Traditional Hilot"]
+  },
+  {
+    "slug": "tethys-flow",
+    "name": "TETHYS FLOW",
+    "description": "Signature Full Body Massage with Ventosa or Hot Compress add-on options.",
+    "duration_minutes": 60,
+    "price": 649.00,
+    "is_active": true,
+    "listed_inclusions": ["Signature Full Body Massage", "Ventosa", "Hot Compress"]
+  },
+  {
+    "slug": "hestia-warmth",
+    "name": "HESTIA WARMTH",
+    "description": "Full Body Massage with warming add-on options for deeper body relief.",
+    "duration_minutes": 90,
+    "price": 749.00,
+    "is_active": true,
+    "listed_inclusions": ["Full Body Massage", "Ventosa", "Hot Stone", "Hot Compress"]
+  },
+  {
+    "slug": "back-massage",
+    "name": "30-Minute Back Massage",
+    "description": "A focused 30-minute massage for the back, shoulders and neck.",
+    "duration_minutes": 30,
+    "price": 299.00,
+    "is_active": true,
+    "listed_inclusions": ["Back Massage", "Shoulders and Neck"]
+  },
+  {
+    "slug": "aurora-breeze",
+    "name": "AURORA BREEZE",
+    "description": "Extended Full Body Massage package with add-ons and VIP Room access.",
+    "duration_minutes": 120,
+    "price": 849.00,
+    "is_active": true,
+    "listed_inclusions": ["Full Body Massage", "Ventosa", "Hot Compress", "Hot Stone", "VIP Room"]
+  },
+  {
+    "slug": "pedicure",
+    "name": "Pedicure",
+    "description": null,
+    "duration_minutes": 30,
+    "price": 189.00,
+    "is_active": false,
+    "listed_inclusions": []
+  }
+]
