@@ -294,7 +294,7 @@ Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/si
 | Topic | Design |
 | --- | --- |
 | Where | Local storage, key `casa.auth`, written by the Supabase library. All tabs share it. No cookies |
-| Main client | `persistSession: true`, `autoRefreshToken: false`, `detectSessionInUrl: false`. Start and stop refreshing by hand, after the idle check |
+| Main client | `persistSession: true`, `autoRefreshToken: false`, `detectSessionInUrl: false`. The library's `AuthClient` alone, because the full client refreshes an expired token as soon as it is made. A 15 second tick runs the idle check, then asks for the session, which refreshes a token near its end. A 429 on refresh is treated as "service not available", because the library would otherwise delete the session (early code review, 2026-12-22) |
 | Temporary client | Sign-in, confirming and resetting use a second client that keeps nothing (`persistSession: false`, its own storage key). Its session goes to the main client only after `/api/me` returns 200. **Write `casa.lastActivity` first, then hand the session over.** Otherwise the idle check could see a session without a time and sign the person out. So an inactive person never has a usable session in the browser (AC-22, AC-30) |
 | Access token life | 15 minutes (900 seconds) |
 | Role | Never stored. Each home page asks `/api/home/...` each time it opens, so a changed role or a switched-off account counts at once |
@@ -388,9 +388,10 @@ So the raw answers do differ. One function, `src/auth/errors.ts`, decides what t
 | `email_address_invalid` | Sign up: email field message. Others: "sent" | n/a |
 | `over_request_rate_limit`, or 429 without a code | 429 text | 429 text |
 | `captcha_failed` | CAPTCHA message | CAPTCHA message |
-| `weak_password`, or `validation_failed` on sign-up | Field message | n/a |
+| `weak_password` | Sign up and saving a new password: "This password is not accepted. Choose a different one." (proposed). Others: 500 text | n/a |
+| `validation_failed` | Sign up: email field message, because the form already checks the password. Resend, recover: "sent". Saving a new password: as `weak_password` | n/a |
 | `invalid_credentials`, `user_banned` | n/a | "The email or password is not correct." |
-| Network error, 502, 503, 504 | 503 text | 503 text |
+| Network error, no answer in 15 seconds, or any status above 500 | 503 text | 503 text |
 | Anything else | 500 text with a `B-` code | Same |
 
 **Consequences**
@@ -674,7 +675,7 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 | --- | --- | --- |
 | 1 | With Docker stopped: `supabase link` works. `npm run db:push` shows the `casa-test` ref before anything is applied. Run once by hand with `PGSSLROOTCERT` pointing at a wrong certificate, the CLI refuses to connect; so does our helper. The objects it makes belong to `postgres` | Use our own runner (section 10). Never use `--db-url` or turn off the certificate check |
 | 2 | `postgres` can make a trigger on `auth.users` and read `email_confirmed_at` inside a function. Function rights are as planned | Redesign who creates profiles |
-| 3 | Turnstile's test secret is accepted by the dashboard, and the dummy token by sign-in | CAPTCHA off on `casa-test`; test the widget with stand-ins |
+| 3 | Turnstile's test secret is accepted by the dashboard, and the dummy token by sign-in. Auth also accepts the public key in the `apikey` header alone, which our main client sends | CAPTCHA off on `casa-test`; test the widget with stand-ins |
 | 4 | `generateLink` works for `@casa-test.invalid`, sends nothing, and its tokens work in `verifyOtp`. With unverified accounts A and B: B's email with A's token is refused, both stay unverified, and A's token then still works for A | For the domain or sending: another made-up domain, or tokens read from the database. **For A and B: stop for review.** Never fall back to checking only afterwards |
 | 5 | Unverified: right password gives `email_not_confirmed`, wrong gives `invalid_credentials`. **The confirm page and AC-21 depend on it** | Stop. Asking for a new password on the confirm page also verifies before replacing, so it is allowed only if the same check as 6(a) passes for sign-up tokens |
 | 6 | On an unverified account made with password P1: (a) call `verifyOtp` with a recovery token and stop. The email is verified, and P1 already gives `invalid_credentials`, before any `updateUser`. (b) Then `updateUser` to P2: P2 works and P1 fails. (c) Repeat (a) on an account made through the public `signUp` call, once real email is available. (d) On a verified account with a second session, after `updateUser` the second session's refresh is refused | If (a) or (c) fails, do not build the reset screen as designed and do not admit real customers. The Tech Lead proposes a server-side fix and the Security Reviewer checks it. If (b) or (d) fails, stop |
