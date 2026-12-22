@@ -5,7 +5,7 @@
 
 We host for free on Cloudflare and Supabase, and nobody needs Docker on their PC. This record wins where it differs from the [handover setup guide](../handover/07-free-stack/setup.md); the rest of that guide still applies.
 
-Plan limits, prices and terms here were read from the handover on 2026-12-22, not rechecked. Nothing here has been tested yet.
+Plan limits, prices and terms here were read from the handover on 2026-12-22, not rechecked. `casa-test` was created in Singapore on 2026-12-22. Nothing else here has been tested yet.
 
 ## The stack
 
@@ -38,7 +38,8 @@ Also not used: `supabase db diff` and `supabase db pull` (`db pull` needs Docker
 - Development and database tests need internet.
 - There is one shared test database. Tests create and clean up their own made-up records, and database test runs go one at a time.
 - `casa-test` may pause after about a week of low activity, and someone resumes it by hand. `casa-prod` gets the [keep-alive](../handover/07-free-stack/setup.md#8-keep-alive-and-clean-up).
-- Both free Supabase projects are used, so there is no free third one.
+- The free plan allows two active Supabase projects. An unrelated project and `casa-test` use both, so `casa-prod` needs a spa-owned account or a freed slot. See [decision 0002](0002-pre-build-decisions.md).
+- Nothing on the PC catches test emails. Until a real sender is set up, Supabase's built-in email reaches only team members, with a low hourly limit ([its docs](https://supabase.com/docs/guides/auth/auth-smtp), checked 2026-12-22). Automated tests use pre-confirmed, made-up accounts.
 - Neither Cloudflare nor Supabase promises in writing that its free plan allows business use. The handover found no ban ([not confirmed](../handover/07-free-stack/recommendation.md#not-confirmed)).
 
 ## Rejected

@@ -63,5 +63,13 @@ Decided by the user on 2026-12-22: React, Vite and TypeScript; Hono on Cloudflar
 - Develop and test against the hosted `casa-test` project, with made-up data only. Run database tests one at a time and clean up after them.
 - Change the database only through hand-written migration files. Push to `casa-test` first, then `casa-prod`.
 - Never reset `casa-prod`. Ask the user before resetting `casa-test`.
+- `casa-test` exists (Singapore, no tables yet). `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
+- Ask the user before every deployment, test included. Do not set up automatic deploys.
+
+## Decisions
+
+Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It settles conflicts in the handover, adds rules for the single VIP Room, the cleaning gap, therapist privacy and staff invitations, and lists what is still open. Nail services are in `docs/requirements/nail-services.md`.
+
+## Before building
 
 Write no app code until the user has approved the first round of work. Add the build, test and lint commands here when the project is scaffolded.
