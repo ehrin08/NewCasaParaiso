@@ -668,6 +668,8 @@ For the user. Names come from the linked docs; a label may differ slightly on sc
 
 **Try first,** in task 3 unless noted. Stop and report if one fails.
 
+Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before any push, because trials 3 to 6 need no tables. Then push all three migrations together, do checklist 15, and run it again for the parts of trial 2 that need the tables. A mistake found after the push is fixed with a new migration.
+
 | # | Try | If it fails |
 | --- | --- | --- |
 | 1 | With Docker stopped: `supabase link` works. `npm run db:push` shows the `casa-test` ref before anything is applied. Run once by hand with `PGSSLROOTCERT` pointing at a wrong certificate, the CLI refuses to connect; so does our helper. The objects it makes belong to `postgres` | Use our own runner (section 10). Never use `--db-url` or turn off the certificate check |
