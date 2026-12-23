@@ -91,26 +91,41 @@ export function createApiClient(deps: { fetch: Fetch; session: SessionController
     return { kind: token.kind, reference: newReference() };
   }
 
+  /**
+   * The person who asked is no longer the one signed in here, so the answer must not
+   * end anything. Their screen is gone or going: it shows the loading screen meanwhile.
+   */
+  async function late<T>(): Promise<ApiResult<T>> {
+    await session.check();
+    return { kind: 'signed_out', reason: 'ended' };
+  }
+
   async function get<T extends MeResponse>(path: string): Promise<ApiResult<T>> {
     let token = await session.getToken();
     if (token.kind !== 'token') return withoutToken(token);
+    const asker = token.userId;
     let answer = await requestApi<T>(fetch, path, token.token);
 
     if (answer.kind === 'unauthenticated') {
       // Once only.
       token = await session.refresh();
       if (token.kind !== 'token') return withoutToken(token);
+      // Another person's token must not repeat this request.
+      if (token.userId !== asker) return late();
       answer = await requestApi<T>(fetch, path, token.token);
       if (answer.kind === 'unauthenticated') {
+        if (!session.holds(asker)) return late();
         await session.end('ended');
         return { kind: 'signed_out', reason: 'ended' };
       }
     }
     if (answer.kind === 'account_inactive') {
+      if (!session.holds(asker)) return late();
       await session.end('inactive');
       return { kind: 'signed_out', reason: 'inactive' };
     }
     if (answer.kind === 'email_unverified') {
+      if (!session.holds(asker)) return late();
       await session.end(null, token.email);
       return { kind: 'email_unverified', email: token.email };
     }

@@ -20,9 +20,12 @@
     "db:push": "node --env-file=.env.casa-test.local scripts/db-push.ts",
     "accounts:test": "node --env-file=.env.casa-test.local scripts/test-accounts.ts",
     "admin:make": "node --env-file=.env.casa-test.local scripts/make-super-admin.ts",
-    "test:link": "node --env-file=.env.casa-test.local scripts/test-link.ts"
+    "test:link": "node --env-file=.env.casa-test.local scripts/test-link.ts",
+    "test:e2e:standin": "playwright test --config playwright.standin.config.ts"
   },
   "dependencies": {
+    "@fontsource/belleza": "5.3.1",
+    "@fontsource/nunito-sans": "5.3.1",
     "@supabase/supabase-js": "2.121.0",
     "hono": "5.0.4",
     "react": "19.3.1",

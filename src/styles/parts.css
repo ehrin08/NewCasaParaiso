@@ -1,0 +1,482 @@
+/* Shared parts: screen spec section 2. */
+
+.skip {
+  position: absolute;
+  top: -90px;
+  left: 12px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: var(--palm);
+  color: #fff;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 4px 30px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  font: 700 1.0625rem/1.2 var(--body-font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.5s var(--ease),
+    color 0.5s var(--ease);
+}
+
+.btn-primary {
+  background: var(--palm);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--palm-dark);
+}
+
+.btn-secondary {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--field-edge);
+  color: var(--ink);
+}
+
+.btn-secondary:hover {
+  background: var(--palm-tint);
+}
+
+.btn-small {
+  min-height: 46px;
+  padding: 4px 22px;
+  font-size: 1rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Pending or waiting, as in the approved preview. Full opacity, 12:1 text. */
+.btn-primary[aria-disabled='true'] {
+  background: var(--palm-tint);
+  color: var(--ink);
+}
+
+.ripple {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: currentcolor;
+}
+
+.ripple circle {
+  animation: ripple 0.75s var(--ease) forwards;
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.3;
+  }
+
+  to {
+    r: 100%;
+    opacity: 0;
+  }
+}
+
+/* A form. The next screens use this class. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.help {
+  margin: -4px 0 6px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.control {
+  position: relative;
+}
+
+.control input {
+  width: 100%;
+  height: 54px;
+  padding: 0 18px;
+  border: 1px solid var(--field-edge);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem var(--body-font);
+  transition: border-color 0.4s var(--ease);
+}
+
+.control input:hover {
+  border-color: var(--ink);
+}
+
+.control input[aria-invalid='true'] {
+  border: 2px solid var(--danger-edge);
+}
+
+.control-with-suffix input {
+  padding-right: 88px;
+}
+
+.reveal {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 64px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--cacao);
+  font: 700 1rem var(--body-font);
+  cursor: pointer;
+}
+
+.error {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--danger-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: 18px;
+}
+
+.alert > div {
+  min-width: 0;
+}
+
+.alert .mark {
+  margin-top: 3px;
+}
+
+.alert a {
+  color: inherit;
+}
+
+.alert-error {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.alert-success {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.alert-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.toast-region {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 27rem;
+  padding: 8px 8px 8px 20px;
+  border: 1px solid var(--field-edge);
+  border-radius: 28px;
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+.toast button {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--cacao);
+  font: 700 1rem var(--body-font);
+  cursor: pointer;
+}
+
+.loading {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+}
+
+.loading-pill {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 22px 10px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.loading-bar {
+  width: 72px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--palm);
+}
+
+.empty {
+  margin-top: 32px;
+  padding: clamp(28px, 5vw, 60px);
+  border-radius: 40px;
+  background: var(--paper);
+}
+
+.empty h2 {
+  font-size: 1.75rem;
+}
+
+.empty p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.staff .empty {
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 18px;
+}
+
+.staff .empty h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.reference {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  user-select: text;
+}
+
+.reference span {
+  user-select: all;
+}
+
+.help-line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.help-line p {
+  flex-basis: 100%;
+}
+
+.help-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+}
+
+.lead {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.alone {
+  margin-top: 14px;
+}
+
+.alone a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple {
+    display: none;
+  }
+
+  .btn,
+  .control input {
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (max-width: 767px) {
+  .empty {
+    border-radius: 32px;
+  }
+}
+
+/* "Continue with Google": Google's light button. Its colours are fixed. */
+.google {
+  margin-top: 28px;
+}
+
+.btn-google {
+  gap: 12px;
+  border: 1px solid #747775;
+  background: #ffffff;
+  color: #1f1f1f;
+}
+
+.btn-google:hover {
+  background: #f2f2f2;
+}
+
+.google-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.divider::before,
+.divider::after {
+  flex: 1;
+  border-top: 1px solid var(--border);
+  content: '';
+}
+
+/* The divider takes the place of the form's usual top margin. */
+.google + .stack {
+  margin-top: 18px;
+}
+
+.forgot {
+  margin-top: -10px;
+  text-align: right;
+}
+
+.forgot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.wait {
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* The security check. Flexible is 300 x 65 px, compact 150 x 140 px. */
+.captcha-box {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+}
+
+.captcha-box .turnstile {
+  width: 100%;
+  text-align: center;
+}
+
+/* Could not load: the alert takes its place. The empty group can still take focus. */
+.captcha-off {
+  min-height: 0;
+}
+
+.captcha-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.captcha .alert {
+  margin-top: 0;
+}
+
+.captcha .error:empty {
+  margin: 0;
+}
+
+.captcha .alert .btn {
+  margin-top: 10px;
+}
+
+@media (max-width: 339px) {
+  .captcha-box:not(.captcha-off) {
+    min-height: 140px;
+  }
+}

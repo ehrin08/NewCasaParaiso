@@ -1,6 +1,6 @@
 # Foundation and sign-in
 
-- **Status:** Approved by the user on 2026-12-22, with assumptions A1 to A7. Nothing is built yet.
+- **Status:** Approved by the user on 2026-12-22, with assumptions A1 to A7. Built and tested with stand-ins, except the Confirm your email and Reset password screens. Nothing has run on `casa-test` yet.
 - **Date:** 2026-12-22
 - **Phase:** first slice of handover phase 1.
 - **Design:** [0003](../decisions/0003-foundation-and-sign-in-design.md). AC-11, 13, 18, 27 and 32 use the wording it proposes.
@@ -61,7 +61,7 @@ Home pages are from ROL. Nail staff also use the `therapist` role; "Spa speciali
 | My profile and change password | A person cannot fix their name or phone. Password changes only through "Forgot password?" | Real customers |
 | Real email sender (custom SMTP) | Customers cannot receive verification or reset emails (D1, D2) | Launch |
 | Real CAPTCHA keys | No real bot protection (SEC, SET) | Launch |
-| Google sign-in | None. It is optional (SEC) | Not needed |
+| Google sign-in | Now added, approved on 2026-12-23. See [Google sign-in](google-sign-in.md) | See that file |
 | Services, booking, payments, public homepage | Home pages are placeholders. No "Contact us" or "Book" path | Later features |
 | Deployment and `casa-prod` | Runs on the developer's PC only. The user approves every deploy (D2) | Launch |
 

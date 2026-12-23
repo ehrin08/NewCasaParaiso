@@ -1,8 +1,9 @@
 // The real supabase-js library against a stand-in for the network. Nothing is contacted.
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readConfig } from '../../../src/auth/config.ts';
 import { createAuthServices } from '../../../src/auth/services.ts';
-import { Clock, MINUTE, SharedStorage } from './fakes.ts';
+import { Clock, fail, MINUTE, SharedStorage } from './fakes.ts';
 
 const env = {
   VITE_SUPABASE_URL: 'https://example.supabase.co',
@@ -26,6 +27,14 @@ describe('configuration', () => {
   test('the site key is optional', () => {
     expect(readConfig(env).turnstileSiteKey).toBeNull();
     expect(readConfig({ ...env, VITE_TURNSTILE_SITE_KEY: 'key' }).turnstileSiteKey).toBe('key');
+  });
+
+  test('Google sign-in is on only when the setting is "on"', () => {
+    expect(readConfig({ ...env, VITE_GOOGLE_SIGN_IN: 'on' }).googleSignIn).toBe(true);
+  });
+
+  test.each([undefined, '', 'ON', 'On', 'true', 'off', '1', ' on ', 'on\n'])('%j leaves Google sign-in off', (value) => {
+    expect(readConfig({ ...env, VITE_GOOGLE_SIGN_IN: value }).googleSignIn).toBe(false);
   });
 });
 
@@ -51,7 +60,12 @@ function sessionBody(secondsLeft = 900) {
 
 type Route = (body: Record<string, unknown>) => Response | Promise<Response>;
 
-function setup(routes: Record<string, Route>, shared = new SharedStorage(), clock = new Clock()) {
+function setup(
+  routes: Record<string, Route>,
+  shared = new SharedStorage(),
+  clock = new Clock(),
+  { tabStorage = new SharedStorage(), extra = {} } = {},
+) {
   const requests: { path: string; body: Record<string, unknown>; apikey: string | null }[] = [];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), 'http://app.test');
@@ -65,9 +79,12 @@ function setup(routes: Record<string, Route>, shared = new SharedStorage(), cloc
   // Storage events from the other tabs sharing this storage.
   let heard: ((key: string, value: string | null) => void) | null = null;
   const storage = shared.forTab({}, (key, value) => heard?.(key, value));
-  const services = createAuthServices(env, { storage, fetch, now: clock.now });
+  const services = createAuthServices(
+    { ...env, ...extra },
+    { storage, tabStorage: tabStorage.forTab({}), fetch, now: clock.now },
+  );
   heard = services.session.onStorage;
-  return { services, requests, shared, clock, paths: () => requests.map((r) => r.path) };
+  return { services, requests, shared, tabStorage, clock, paths: () => requests.map((r) => r.path) };
 }
 
 const signInRoutes: Record<string, Route> = {
@@ -224,7 +241,7 @@ test('a 429 on refresh with an expired token keeps the session and shows 503 (fi
   await vi.advanceTimersByTimeAsync(60_000);
   expect(await result).toMatchObject({ kind: 'unavailable' });
   expect(shared.values.has('casa.auth')).toBe(true);
-  expect(t.services.session.getState()).toEqual({ status: 'signed_in' });
+  expect(t.services.session.getState()).toEqual({ status: 'signed_in', userId: 'u1' });
 });
 
 test('a 429 on signing in is still the limit message', async () => {
@@ -277,7 +294,7 @@ describe('a sign-out still under way does not touch a new sign-in (finding 4)', 
 
     expect(shared.values.get('casa.auth')).toBe(other.session);
     expect(shared.values.get('casa.lastActivity')).toBe(other.time);
-    expect(other.b.services.session.getState()).toEqual({ status: 'signed_in' });
+    expect(other.b.services.session.getState()).toEqual({ status: 'signed_in', userId: 'u1' });
   });
 });
 
@@ -420,5 +437,131 @@ describe('the publishable key goes in the apikey header', () => {
     const t = setup({ '/token': () => supabaseError(400, 'invalid_credentials') });
     await t.services.actions.signIn(signIn);
     expect(t.requests.map((r) => [r.path, r.apikey])).toEqual([['/token', key]]);
+  });
+});
+
+describe('Google sign-in with the real library', () => {
+  const verifierKey = 'casa.auth.google-code-verifier';
+  const on = { VITE_GOOGLE_SIGN_IN: 'on' };
+
+  function page(search = '') {
+    const assigned: string[] = [];
+    return {
+      assigned,
+      win: {
+        location: {
+          pathname: '/google-callback',
+          search,
+          hash: '',
+          origin: 'http://app.test',
+          assign: (url: string) => void assigned.push(url),
+        },
+        history: { state: null, replaceState: () => {} },
+        navigator: { onLine: true },
+      },
+    };
+  }
+
+  /** Starts on one page load and returns the storage a second one will find. */
+  async function started() {
+    const shared = new SharedStorage();
+    const tabStorage = new SharedStorage();
+    const first = setup(signInRoutes, shared, new Clock(), { tabStorage, extra: on });
+    const start = page();
+    expect(await first.services.google.start(start.win)).toEqual({ kind: 'redirecting' });
+    return { first, shared, tabStorage, url: new URL(start.assigned[0]!) };
+  }
+
+  function comeBack(
+    from: { shared: SharedStorage; tabStorage: SharedStorage },
+    routes: Record<string, Route> = signInRoutes,
+  ) {
+    return setup(routes, from.shared, new Clock(), { tabStorage: from.tabStorage, extra: on });
+  }
+
+  test('passes the setting and the Google actions on', () => {
+    expect(setup({}).services.googleSignIn).toBe(false);
+    const { services } = setup({}, new SharedStorage(), new Clock(), { extra: on });
+    expect(services.googleSignIn).toBe(true);
+    expect(services.google).toMatchObject({ start: expect.any(Function), finish: expect.any(Function) });
+  });
+
+  test('start sends nothing and keeps only the verifier, in tab storage', async () => {
+    const { first, shared, tabStorage, url } = await started();
+    expect(first.requests).toEqual([]);
+    expect(shared.values.size).toBe(0);
+    expect([...tabStorage.values.keys()]).toEqual([verifierKey]);
+    expect(url.origin + url.pathname).toBe('https://example.supabase.co/auth/v1/authorize');
+    const verifier = JSON.parse(tabStorage.values.get(verifierKey)!) as string;
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      provider: 'google',
+      redirect_to: 'http://app.test/google-callback',
+      prompt: 'select_account',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 's256',
+    });
+  });
+
+  test('a second page load exchanges the code, and only then stores a session', async () => {
+    const before = await started();
+    const verifier = JSON.parse(before.tabStorage.values.get(verifierKey)!) as string;
+    let atMe: unknown;
+    const t = comeBack(before, {
+      ...signInRoutes,
+      '/api/me': () => {
+        atMe = [[...before.shared.values.keys()], [...before.tabStorage.values.keys()]];
+        return Response.json({ name: 'Ana', role: 'customer' });
+      },
+    });
+    t.services.session.start();
+
+    expect(await t.services.google.finish(page('?code=code-1').win)).toEqual({
+      kind: 'signed_in',
+      home: 'appointments',
+    });
+    expect(t.requests[0]).toMatchObject({
+      path: '/token',
+      body: { auth_code: 'code-1', code_verifier: verifier },
+      apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    });
+    expect(atMe).toEqual([[], []]);
+    expect([...before.shared.values.keys()].sort()).toEqual(['casa.auth', 'casa.lastActivity']);
+    expect(before.tabStorage.values.size).toBe(0);
+    expect(t.paths()).not.toContain('/logout');
+  });
+
+  test.each<[string, Record<string, Route>, string]>([
+    ['switched off', { '/api/me': () => fail(403, 'account_inactive') }, 'inactive'],
+    ['unverified', { '/api/me': () => fail(403, 'email_unverified') }, 'unverified'],
+    ['no profile', { '/api/me': () => fail(403, 'no_profile') }, 'no_profile'],
+    ['our API at its limit', { '/api/me': () => fail(429, 'rate_limited') }, 'rate_limited'],
+    ['our API down', { '/api/me': () => new Response(null, { status: 503 }) }, 'unavailable'],
+    ['used code', { '/token': () => supabaseError(404, 'flow_state_not_found') }, 'failed'],
+    ['captcha', { '/token': () => supabaseError(400, 'captcha_failed') }, 'failed'],
+    ['Supabase at its limit', { '/token': () => supabaseError(429, 'over_request_rate_limit') }, 'rate_limited'],
+    ['Supabase down', { '/token': () => new Response(null, { status: 503 }) }, 'unavailable'],
+    ['Supabase 500', { '/token': () => supabaseError(500, 'unexpected_failure') }, 'error'],
+    [
+      'no network',
+      {
+        '/token': () => {
+          throw new TypeError('offline');
+        },
+      },
+      'unavailable',
+    ],
+  ])('%s: no session stays anywhere', async (_name, routes, kind) => {
+    const before = await started();
+    const t = comeBack(before, { ...signInRoutes, ...routes });
+    t.services.session.start();
+    expect(await t.services.google.finish(page('?code=code-1').win)).toMatchObject({ kind });
+    expect(before.shared.values.size).toBe(0);
+    expect(before.tabStorage.values.size).toBe(0);
+  });
+
+  test('a return without the verifier fails without asking Supabase', async () => {
+    const t = setup(signInRoutes, new SharedStorage(), new Clock(), { extra: on });
+    expect(await t.services.google.finish(page('?code=code-1').win)).toEqual({ kind: 'failed' });
+    expect(t.requests).toEqual([]);
   });
 });

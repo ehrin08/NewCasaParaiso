@@ -10,6 +10,7 @@ const LOCAL_SECRETS = '.env.casa-test.local';
 // Each needs a full-length value, so short examples in documents pass.
 const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{20,}/;
 const ACCESS_TOKEN = /sbp_[A-Za-z0-9_]{20,}/;
+const GOOGLE_CLIENT_SECRET = /GOCSPX-[A-Za-z0-9_-]{20,}/;
 const PUBLISHABLE_KEY = /sb_publishable_[A-Za-z0-9_-]{20,}/;
 const JWT = /eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{20,}/g;
 const ADDRESS_WITH_PASSWORD =
@@ -36,6 +37,7 @@ function textHasSecret(text: string, { exact, publishable }: Rules): boolean {
     exact.some((value) => text.includes(value)) ||
     SECRET_KEY.test(text) ||
     ACCESS_TOKEN.test(text) ||
+    GOOGLE_CLIENT_SECRET.test(text) ||
     (publishable && PUBLISHABLE_KEY.test(text)) ||
     PASSWORD_PARAMETER.test(text) ||
     [...text.matchAll(ADDRESS_WITH_PASSWORD)].some((match) => !PLACEHOLDER.test(match[1])) ||

@@ -19,6 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [services] = useState(() =>
     createAuthServices(import.meta.env, {
       storage: window.localStorage,
+      tabStorage: window.sessionStorage,
       fetch: (input, init) => window.fetch(input, init),
       now: () => Date.now(),
     }),
@@ -43,8 +44,14 @@ export function useAuth() {
   return {
     state,
     actions: services.actions,
+    /** For what must follow the session before the screen is drawn again. */
+    session: services.session,
     api: services.api,
     turnstileSiteKey: services.turnstileSiteKey,
+    /** Call `google.start(window)` and `google.finish(window)`. */
+    google: services.google,
+    /** Whether to show "Continue with Google". */
+    googleSignIn: services.googleSignIn,
     /** Call on every page change. Clicks, keys, touches and scrolls are already counted. */
     recordActivity: services.session.recordActivity,
     /** Call when a notice has been shown and the person moves on. */

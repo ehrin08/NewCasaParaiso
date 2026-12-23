@@ -6,17 +6,28 @@ import { createSupabaseClients } from './clients.ts';
 import { readConfig } from './config.ts';
 import { confirmEmail, type ConfirmInput } from './confirm.ts';
 import type { FlowDeps } from './finish-sign-in.ts';
+import { createGoogleSignIn } from './google.ts';
 import { createPasswordReset } from './reset.ts';
 import { createSessionController, type KeyValueStorage } from './session.ts';
 import { withTimeLimit } from './time-limit.ts';
 
 export function createAuthServices(
   env: object,
-  browser: { storage: KeyValueStorage; fetch: typeof fetch; now: () => number },
+  browser: {
+    storage: KeyValueStorage;
+    /** This tab only: session storage. */
+    tabStorage: KeyValueStorage;
+    fetch: typeof fetch;
+    now: () => number;
+  },
 ) {
   const config = readConfig(env);
   const fetch = withTimeLimit(browser.fetch);
-  const clients = createSupabaseClients(config, { storage: browser.storage, fetch });
+  const clients = createSupabaseClients(config, {
+    storage: browser.storage,
+    tabStorage: browser.tabStorage,
+    fetch,
+  });
   const session = createSessionController({
     auth: clients.main,
     storage: browser.storage,
@@ -38,6 +49,8 @@ export function createAuthServices(
       createPasswordReset: (tokenHash: string) => createPasswordReset(deps, tokenHash),
     },
     turnstileSiteKey: config.turnstileSiteKey,
+    google: createGoogleSignIn({ ...deps, google: clients.google, enabled: config.googleSignIn }),
+    googleSignIn: config.googleSignIn,
   };
 }
 

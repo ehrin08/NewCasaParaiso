@@ -1,11 +1,12 @@
 # 0003: Foundation and sign-in design
 
-- **Status:** Accepted by the user. The security review of this design is done and its findings are applied. The "Try first" trials (section 14) and the code security review are still to come
+- **Status:** Accepted by the user. The security review of this design is done and its findings are applied. The screens and Google sign-in code passed their code and security reviews on 2026-12-23. The "Try first" trials (section 14) are still to come
 - **Date:** 2026-12-22
 - **Builds:** [requirements](../requirements/foundation-and-sign-in.md) ("AC-n", "R-n") and [screen spec](../design/foundation-and-sign-in.md) ("UI n")
+- **Added 2026-12-23:** Google sign-in, approved by the user ([requirements](../requirements/google-sign-in.md), "G-n"). Sections 1, 3, 4, 7, 8 and 12 to 15. Not tried with real Google yet
 - **Follows:** [0001](0001-stack.md) and [0002](0002-pre-build-decisions.md), which win over the handover
 
-Nothing here has been run. Facts from outside carry a link and were read on 2026-12-22. "Source" means the public Supabase Auth code, release v2.200.0; the version hosted for `casa-test` may differ. **Unconfirmed** items are tested first (section 14).
+Nothing here has been run against real Supabase or Google. Facts from outside carry a link and were read on 2026-12-22. "Source" means the public Supabase Auth code, release v2.200.0; the version hosted for `casa-test` may differ. **Unconfirmed** items are tested first (section 14).
 
 ## Decisions made by the user
 
@@ -111,7 +112,7 @@ Not used: form, data-fetching, CSS, CAPTCHA wrapper or `.env` libraries. Turnsti
 
 | File | Names | Secret? | Read by |
 | --- | --- | --- | --- |
-| `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY` | No. Anything with `VITE_` is public ([docs](https://vite.dev/guide/env-and-mode)) | Browser build |
+| `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`, `VITE_GOOGLE_SIGN_IN` (optional) | No. Anything with `VITE_` is public ([docs](https://vite.dev/guide/env-and-mode)) | Browser build |
 | `.dev.vars` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | No | Worker |
 | `.env.casa-test.local` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `TEST_ACCOUNT_PASSWORD` | **Yes** | Scripts and tests, with `node --env-file` |
 
@@ -243,6 +244,8 @@ These rows extend the "Function by role" table in the handover (answers N5).
 | Confirm an email, step 2 | `verifyOtp({ email, token, type: 'email' })` with the typed email | No |
 | Forgot password | `resetPasswordForEmail(email, { captchaToken })` | Yes |
 | Save a new password | `verifyOtp({ token_hash, type: 'recovery' })`, then `updateUser({ password })` | No |
+| Google, start | `signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' }, skipBrowserRedirect: true } })`, then `location.assign(data.url)`. No request is made before the page is left | No (section 8) |
+| Google, return | `exchangeCodeForSession(code)` | No (section 8) |
 | Refresh | Done by the library | No |
 | Sign out | `setSession(...)` then `signOut({ scope: 'local' })`, on a temporary client | No |
 
@@ -266,7 +269,7 @@ All JSON, all `GET`. The token goes in `Authorization: Bearer <access token>`.
 | `therapist` | `/therapist` | `therapist` |
 | `appointments` | `/my-appointments` | `customer` |
 
-Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/sign-up`, `/check-email`, `/confirm-email`, `/forgot-password`, `/reset-password`. Anything else shows 404.
+Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/sign-up`, `/check-email`, `/confirm-email`, `/forgot-password`, `/reset-password`, `/google-callback`. Anything else shows 404.
 
 **Errors** always have this shape, plus an `X-Reference-Code` header with the same code:
 
@@ -289,6 +292,95 @@ Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/si
 
 **How AC-42 is refused.** The Worker calls `/rest/v1/rpc/get_home` with the public key in `apikey`, the person's token and `Content-Profile: api`. The database API checks the token's signature and expiry. `app.get_home` then calls `require_role` with that home's roles. The Worker decides nothing about roles, so calling Supabase directly gives the same refusal. A wrong or missing home name is refused by the function itself with 404, for every role.
 
+### Google sign-in
+
+A full-page redirect with PKCE: Google returns a one-time code, which works only with a secret (the verifier) kept in the tab that started. No change to the Worker API, migrations or security policy: leaving the page by script is not limited by our policy, and the exchange goes to the Supabase address already in `connect-src`.
+
+```ts
+// src/auth/config.ts: new field of AuthConfig. True only when VITE_GOOGLE_SIGN_IN is `on`.
+googleSignIn: boolean;
+
+// src/auth/clients.ts (storage and options: section 4)
+export const GOOGLE_STORAGE_KEY = `${SESSION_KEY}.google`;
+export interface GoogleAuth {
+  signInWithOAuth(credentials: {
+    provider: 'google';
+    options: {
+      redirectTo: string;
+      queryParams: { prompt: 'select_account' };
+      skipBrowserRedirect: true;
+    };
+  }): Promise<{ data: { url: string | null }; error: unknown }>;
+  exchangeCodeForSession(code: string): Promise<SessionResult>;
+  signOut(options: { scope: 'local' }): Promise<{ error: unknown }>;
+}
+export function createVerifierStorage(tabStorage: KeyValueStorage): KeyValueStorage;
+export function createSupabaseClients(
+  config: AuthConfig,
+  deps: { storage: SupportedStorage; tabStorage: KeyValueStorage; fetch: typeof fetch },
+): { main: MainAuth; temporary: () => TemporaryAuth; google: () => GoogleAuth };
+
+// src/auth/finish-sign-in.ts: only the parameter type is wider
+export async function discard(auth: Pick<TemporaryAuth, 'signOut'>): Promise<void>;
+
+// src/auth/google.ts (new)
+export interface GoogleWindow extends LinkWindow {
+  location: LinkWindow['location'] & { origin: string; assign(url: string): void };
+  navigator: { onLine: boolean };
+}
+export interface GoogleDeps extends FlowDeps {
+  /** A new client each time. */
+  google: () => GoogleAuth;
+  enabled: boolean;
+}
+export type GoogleStartResult =
+  | { kind: 'redirecting' }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reference: string };
+export type GoogleFinishResult =
+  | FinishResult
+  /** "Google sign-in could not be completed. Please try again." */
+  | { kind: 'failed' }
+  /** Nothing was done; the stored session is still good. */
+  | { kind: 'already_signed_in' };
+export interface GoogleSignIn {
+  start(win: GoogleWindow): Promise<GoogleStartResult>;
+  finish(win: GoogleWindow): Promise<GoogleFinishResult>;
+}
+export function createGoogleSignIn(deps: GoogleDeps): GoogleSignIn;
+```
+
+`createAuthServices` takes `tabStorage: KeyValueStorage` in its `browser` argument (`AuthProvider` passes `window.sessionStorage`), and returns `google: GoogleSignIn` and `googleSignIn: boolean`. `useAuth()` passes both on. Screens call `google.start(window)` and `google.finish(window)`.
+
+**`start`**
+
+1. Dismiss the notice. If `navigator.onLine` is false: `unavailable`. If `enabled` is false: `error` with a `B-` code (no button calls it then).
+2. Call `signInWithOAuth` on a new Google client, with `redirectTo` = `location.origin` + `/google-callback`. An error, a throw or no address gives `error`.
+3. `location.assign(url)`, then `redirecting`. The button resets on `pageshow` when `persisted` is true, because Back can bring the old page back.
+
+**`finish`**
+
+1. **Before any `await`:** read `code` and `error` from the query and from the hash, then remove both with `history.replaceState(history.state, '', pathname)`. The library also reads the address itself, so this must come first.
+2. Not enabled, any `error`, or no `code`: `failed`, without calling Supabase. The text of an error is never shown or trusted, because anyone can write such a link.
+3. Exchange the code on a new Google client, through `caught`. Any status from 400 to 499 except 429 is `failed`: missing verifier, expired, used or wrong code, banned. Everything else goes through `mapOtherError`, with `captcha_failed` turned into `failed`.
+4. `finishSignIn` with the session and its email. Unless the result is `signed_in`, `discard`. After `signed_in`, never sign the Google client out: that would end the session just handed over.
+5. Before returning any `failed`, call `session.check()` first. `active` gives `already_signed_in`; otherwise `failed`.
+
+Two calls while one is running share one promise (`finishing ??= ...finally(...)`, as in `reset.ts`), because React StrictMode runs effects twice. Call it in an effect, not while rendering. It ends by itself: at most three requests of 15 seconds each. **The page must not have its own timer that gives up**, or a late answer could sign someone in behind the Sign in page.
+
+| `finish` result | The page, always replacing the history entry |
+| --- | --- |
+| `signed_in` | The person's home |
+| `already_signed_in` | `/` |
+| `failed`, `inactive`, `rate_limited`, `unavailable`, `error` | `/sign-in`, with router state `{ google: result }`. Sign in copies it, clears the router state at once, and shows one alert |
+| `unverified`, `no_profile` | As for a password sign-in |
+
+**Too slow at Google.** By source, Supabase forgets a sign-in after 5 minutes and then returns to the **Site URL**, not to our page, with `?error=`. So `/` sends an address with an `error` parameter on to `/google-callback`, query included, and the person sees the usual message.
+
+**What the app cannot catch.** Pressing the button leaves our site at once. If Supabase is down, or Google is off in its settings, the person sees Supabase's own error page and must press Back.
+
+**Unit tests:** the storage rule with the **real** library, start then return on a second client; only the verifier in `tabStorage`, and nothing left there after the exchange; no session in either browser storage before `/api/me` accepts; one exchange for two calls; address cleaned before the exchange; every row above; `inactive` discards; success does not sign out; the setting is off for `ON`, `true` and empty.
+
 ## 4. Sessions
 
 | Topic | Design |
@@ -296,6 +388,8 @@ Other pages: `/` (goes to the person's home, or to `/sign-in`), `/sign-in`, `/si
 | Where | Local storage, key `casa.auth`, written by the Supabase library. All tabs share it. No cookies |
 | Main client | `persistSession: true`, `autoRefreshToken: false`, `detectSessionInUrl: false`. The library's `AuthClient` alone, because the full client refreshes an expired token as soon as it is made. A 15 second tick runs the idle check, then asks for the session, which refreshes a token near its end. A 429 on refresh is treated as "service not available", because the library would otherwise delete the session (early code review, 2026-12-22) |
 | Temporary client | Sign-in, confirming and resetting use a second client that keeps nothing (`persistSession: false`, its own storage key). Its session goes to the main client only after `/api/me` returns 200. **Write `casa.lastActivity` first, then hand the session over.** Otherwise the idle check could see a session without a time and sign the person out. So an inactive person never has a usable session in the browser (AC-22, AC-30) |
+| Google client | `flowType: 'pkce'`, `persistSession: true`, `storage: createVerifierStorage(tabStorage)`, `storageKey: GOOGLE_STORAGE_KEY`, and the shared options (no refresh, no reading of the address). **`persistSession` must be true:** with false the library ignores our storage and the verifier is lost when the page is left. The wrapper sends exactly one key, `casa.auth.google-code-verifier`, to session storage and keeps every other key in its own memory, including the session and the library's extra copies of the verifier. The library deletes that key after an exchange. Checked by running auth-js 2.121.0 with a stand-in server; recheck when upgrading, because the library calls this key a transitional copy. A cancelled attempt leaves a useless verifier until the next attempt or until the tab closes |
+| Google's own token | Supabase also returns Google's access token. It stays in the Google client's memory. The hand-over passes on only our two tokens |
 | Access token life | 15 minutes (900 seconds) |
 | Role | Never stored. Each home page asks `/api/home/...` each time it opens, so a changed role or a switched-off account counts at once |
 
@@ -419,8 +513,29 @@ So the raw answers do differ. One function, `src/auth/errors.ts`, decides what t
 - The name and phone the stranger typed stay on the profile. Ana cannot fix them until My profile exists, which must come before real customers.
 - This depends on the custom templates. With default links the attack works. All templates are a launch gate (section 15).
 - **Invitations, later.** By source, inviting an email that a stranger already registered keeps the stranger's password. The user accounts feature must test that an invitation never leaves that password working **before** it gives a staff role.
-- Google sign-in, if ever added, needs its own check.
 - Someone can send another person a reset link for the **sender's own** account. The victim would then set a password on, and be signed in to, the sender's account. There is nothing to type into it yet. Recheck when My profile is built.
+
+### Google sign-in
+
+**The attack.** The same stranger signs up with Ana's email and never verifies it. Ana then uses "Continue with Google", which verifies the account.
+
+| Earlier account with that email | Result, from source |
+| --- | --- |
+| None | New customer. The sign-up trigger takes the Google name; the phone is empty |
+| Verified | Google is added to it. Its password, role and profile name stay. The trigger runs only when a sign-in is created, so later Google names never reach the profile |
+| Unverified | In one transaction, Supabase clears the password, replaces the sign-up data, removes the other sign-in methods, verifies the email and cancels old emailed links |
+| Google says the email is not verified | No session. `failed` |
+
+**Protection.** The [docs](https://supabase.com/docs/guides/auth/identities#how-auth-links-identities) promise only that unconfirmed identities are removed. The cleared password is in the source of v2.200.0 and is **Unconfirmed** on `casa-test`. "Try first" item 9 must pass before the button is turned on.
+
+- **The button is not the lock.** Once Google is on in Supabase, anyone with the public key can use it, whatever `VITE_GOOGLE_SIGN_IN` says. If item 9 fails, turn Google off in Supabase too.
+- **Someone else's code:** a link carrying another person's code fails, because this tab has no matching verifier. So nobody can be signed in to a stranger's account this way.
+
+**Left over**
+
+- The stranger's name and phone stay on the profile until My profile exists, as above. The sign-up data in `auth.users` is replaced, the profile is not.
+- Supabase refreshes the Google name, email and picture address in the sign-in's metadata at every Google sign-in. The app never reads them, and must never use them for rights. The privacy notice must mention them.
+- Staff can use Google too. Their access is then as safe as their Google account.
 
 ## 8. CAPTCHA
 
@@ -442,6 +557,8 @@ So the raw answers do differ. One function, `src/auth/errors.ts`, decides what t
 - prefer the real Turnstile secret. Turning off custom SMTP may bring the default templates back (**unconfirmed**). If it is turned off, check the templates again before anyone signs up.
 
 The component loads Cloudflare's script only on pages that need it, renders explicitly, and resets after each submit. Confirming an email uses one token, for the sign-in step.
+
+**Google sign-in has no CAPTCHA.** By source, Supabase does not check one when Google sign-in starts or returns, and skips it for the code exchange. **Unconfirmed** on `casa-test`. This is acceptable: it needs a real Google account, tries no password and sends no email. The exchange counts towards the same limit per IP address as password sign-ins.
 
 ## 9. Security headers
 
@@ -608,9 +725,9 @@ For the user. Names come from the linked docs; a label may differ slightly on sc
 | 1 | Authentication > Users | Check the list is empty. If not, stop and tell the Project Manager |
 | 2 | [Authentication > Sign In / Providers](https://supabase.com/dashboard/project/_/auth/providers) | Allow new users to sign up: on. Anonymous sign-ins: off. Manual linking: off |
 | 3 | Same page, **Email** | Confirm email: on. Secure email change: on. Secure password change: on. Minimum password length: 8. Email OTP Expiration: 3600. **Email OTP length: 10**, or the highest the page allows. Required characters: none. Require current password: off for now; the developer says if it can be turned on. Save |
-| 4 | Same page, other providers | Phone and all others: off |
+| 4 | Same page, other providers | Phone and all others: off. Google too, until row 22 |
 | 5 | [Authentication > Sessions](https://supabase.com/dashboard/project/_/auth/sessions) | Access token (JWT) expiry: 900. If it is not there, look under Project Settings, JWT Keys (place **unconfirmed**) |
-| 6 | [Authentication > URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration) | Site URL: `http://localhost:5173`. Remove any other redirect addresses; our links do not use them |
+| 6 | [Authentication > URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration) | Site URL: `http://localhost:5173`. Remove any other redirect addresses, except the two in row 23. Our email links do not use them |
 | 7 | [Authentication > Attack Protection](https://supabase.com/dashboard/project/_/auth/protection) | CAPTCHA: on, Turnstile, with the test **secret** from section 8 |
 | 8 | [Authentication > Multi-Factor](https://supabase.com/dashboard/project/_/auth/mfa) | App authenticator (TOTP): off if the page allows it. We do not use it, and someone holding a stolen session could use it to block a password reset |
 | 9 | [Authentication > Rate Limits](https://supabase.com/dashboard/project/_/auth/rate-limits) | Leave as they are |
@@ -634,11 +751,24 @@ For the user. Names come from the linked docs; a label may differ slightly on sc
 | 17 | [Authentication > SMTP](https://supabase.com/dashboard/project/_/auth/smtp) | Turn on custom SMTP. Host `smtp.gmail.com`, port 465, user and sender: the Gmail address, password: the app password. Enter it here only. Then check in Rate Limits that emails per hour is 30 or lower |
 | 18 | [Authentication > Email Templates](https://supabase.com/dashboard/project/_/auth/templates) | Set **all** the templates in section 5. Then open each one and check that none contains `{{ .ConfirmationURL }}` |
 
+**Google sign-in.** Do these after build task 14, when the developer asks. Google's labels may differ slightly ([Supabase guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
+
+| # | Where | Do |
+| --- | --- | --- |
+| 19 | [Google Cloud](https://console.cloud.google.com/), signed in with a Google account the spa will keep | Create a project, for example "Casa Paraiso test". No paid service or billing is needed for this |
+| 20 | [Google Auth Platform](https://console.cloud.google.com/auth/overview) | Press Get started. App name: Casa Paraiso. Support and contact email: the spa's. Audience: **External**. Under Data Access, add only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. Add no logo yet: it starts Google's brand check. Under Audience, leave it on Testing and add each tester's Gmail address as a **test user** ([Google](https://support.google.com/cloud/answer/15549945)). "Publish app" is for launch |
+| 21 | Supabase, **casa-test**, [Sign In / Providers, Google](https://supabase.com/dashboard/project/_/auth/providers?provider=Google) | Copy the callback address shown there. It ends in `/auth/v1/callback`. Keep this page open |
+| 22 | [Google Auth Platform > Clients](https://console.cloud.google.com/auth/clients) | Create client, type **Web application**. Authorized redirect URIs: paste the callback address, and nothing else. Leave JavaScript origins empty. Create. Copy the client ID and client secret **straight into the Supabase page from row 21**, and nowhere else: not chat, not a project file. Turn Google on. Leave every other option there off, such as "Skip nonce check". Save |
+| 23 | [Authentication > URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration), Redirect URLs | Add `http://localhost:5173/google-callback` and `http://localhost:4173/google-callback`, exactly, without `*`. Site URL stays as in row 6 |
+| 24 | `.env.local` on the PC | **Only after the developer says every part of "Try first" item 9 passed, including the part that needs real email:** add the line `VITE_GOOGLE_SIGN_IN=on`, then restart the app |
+
+For the trials before row 24, the developer turns the button on for one run only, in PowerShell: `$env:VITE_GOOGLE_SIGN_IN='on'; npm run dev`. Close that window afterwards.
+
 **What goes where**
 
 | File, in the project folder | The user puts in |
 | --- | --- |
-| `.env.local` | Project URL, publishable key, Turnstile test **site** key |
+| `.env.local` | Project URL, publishable key, Turnstile test **site** key. `VITE_GOOGLE_SIGN_IN=on` only at row 24 |
 | `.dev.vars` | Project URL, publishable key |
 | `.env.casa-test.local` | Project URL, publishable key, **secret key**, session pooler address, and a random test password of 32 to 64 characters from a password manager, used nowhere else |
 
@@ -660,6 +790,10 @@ For the user. Names come from the linked docs; a label may differ slightly on sc
 | 10 | Browser tests | frontend-dev | `tests/e2e/`, `playwright.config.ts` | 5, 6, 9 |
 | 11 | `docs/setup.md`: install, local files, checklist, super admin step | devops-docs | `docs/setup.md`, `README.md` | 5 |
 | 12 | Code review, security review, QA | tech-lead, security-reviewer, qa-tester | Nothing | 10, 11. Manual email checks also need checklist 16 to 18 |
+| 13 | Google: the auth layer (section 3), with unit tests | frontend-dev | `src/auth/`, `tests/unit/auth/` | 8 |
+| 14 | Google: button on Sign in and Sign up, `/google-callback`, the `error` rule on `/`, browser tests with stand-ins | frontend-dev | `src/pages/`, `src/app/`, `tests/e2e/` | 13, and the Sign in, Sign up and home screens of 9 |
+| 15 | Google trials, items 9 to 13 of section 14. A guarded `scripts/try-google.ts` prepares the accounts, checks the results and cleans up. Run it with `node --env-file=.env.casa-test.local` | backend-dev, with the user | `scripts/try-google.ts`, `tests/unit/scripts/` | 14, checklist 19 to 23 |
+| 16 | Google: code review, security review, QA (G-1 to G-15) | tech-lead, security-reviewer, qa-tester | Nothing | 14 for the code, 15 for the manual checks. G-15 also needs the Reset password screen |
 
 - **In parallel:** the backend line (2, 3, 4, 5, 6) and the frontend line (7, 8, 9) share no files after task 1. They meet once: the confirm and reset screens wait for the trials in task 3.
 - `package.json` and `shared/api.ts` change only through the Project Manager after task 1.
@@ -681,6 +815,11 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 | 6 | On an unverified account made with password P1: (a) call `verifyOtp` with a recovery token and stop. The email is verified, and P1 already gives `invalid_credentials`, before any `updateUser`. (b) Then `updateUser` to P2: P2 works and P1 fails. (c) Repeat (a) on an account made through the public `signUp` call, once real email is available. (d) On a verified account with a second session, after `updateUser` the second session's refresh is refused | If (a) or (c) fails, do not build the reset screen as designed and do not admit real customers. The Tech Lead proposes a server-side fix and the Security Reviewer checks it. If (b) or (d) fails, stop |
 | 7 | An `_headers` file made by the build is applied by `vite preview`, also on reloaded app addresses (task 6) | Write it to `public/` before the build, or serve pages through the Worker |
 | 8 | Turnstile works under our policy with no violation (task 8) | Allow only the exact source it needs |
+| 9 | **Before the button is turned on** (task 15, G-9). With a tester's real Gmail address, make an unverified account with password P1 and a made-up name and phone, using `generateLink` type `signup`, which sends nothing. P1 gives `email_not_confirmed`. The tester then signs in with Google. Now: same user id, verified, role customer; **P1 gives `invalid_credentials`**; no stored password; Google is the only sign-in method. **Also required:** (b) repeat with an account made by the public `signUp`, once real email is available. (c) The other way round: a Google-only account exists, then a stranger calls `signUp` with its email and password P2. P2 fails, and the account gains no password and no email sign-in. Repeat all of it after a notable Supabase Auth change, which stand-in tests cannot notice | Keep the button off **and** turn Google off in Supabase. Stop for the Tech Lead, the Security Reviewer and the user |
+| 10 | Google, whole round trip on both ports: the verifier is still there on return, the exchange works with our key in `apikey` alone, no CAPTCHA is asked, there is no policy violation, and the account chooser shows even with one Google account signed in (G-4, G-5). Also start in browsers A and B, then open A's unused return address in B: B shows our "could not be completed" message and has no session | Verifier lost: stop, the storage design is wrong. CAPTCHA asked: stop, the button cannot work with it on. Anything else: fix, then repeat |
+| 11 | Google with a verified customer, a verified staff account and a switched-off account made with testers' addresses: same user id, role and name; no extra customer record; inactive message and no session (G-6, G-7, G-10) | Button off. If a role or name changed, also turn Google off in Supabase |
+| 12 | Cancel at Google, and wait over 5 minutes at Google: both end with our message (G-13) | Note the address Supabase returned to. The Tech Lead adjusts the rule for `/` |
+| 13 | On a phone after the first deployment, open the site from a Messenger and a Facebook link and press the button. Google refuses embedded browsers ([docs](https://developers.google.com/identity/protocols/oauth2/web-server#authorization-errors-disallowed-useragent)); whether these two count is **Unconfirmed** | Ask the user: hide the button there, or add "Open in your browser". Email sign-up still works |
 
 | Risk | Handling |
 | --- | --- |
@@ -692,6 +831,7 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 | Tests hit the IP limits | One at a time, reused sessions |
 | A migration is wrong after it was pushed | Add a new one. Never edit a pushed file |
 | Test accounts have known emails | A random password of 32 or more characters, kept out of Git. Made-up data only |
+| Google trials use real Gmail addresses | Testers' own addresses only, with their agreement. Never written in Git or reports. Remove the accounts afterwards, in the order of section 2, problem 7 |
 
 **Checks left from 0001:** link and push are covered here. Seeds, reset, `btree_gist`, parallel booking and backup wait for their features, as N4 suggests.
 
@@ -706,12 +846,27 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 - [ ] The dashboard settings of section 12 are repeated, with the live site address and SSL enforced.
 - [ ] No `@casa-test.invalid` account exists.
 - [ ] The super admin step follows the order in section 10.
+- [ ] My profile exists, or the phone from an unverified sign-up is cleared when the owner claims the account. Otherwise staff could call a stranger about someone's visits.
+
+If Google sign-in is offered at launch. Otherwise Google stays off in the `casa-prod` settings, not only hidden:
+
+- [ ] "Try first" 9 to 12 pass, and 9 is repeated on `casa-prod` before real customers.
+- [ ] A separate Google client for `casa-prod`, with only its callback address. Its secret is only in Supabase.
+- [ ] Google's Audience is published ("In production"). Until then only listed test users can be relied on to get in.
+- [ ] The user has decided how Google is used on shared spa computers, and by the owner and staff. The account chooser asks which account, not for a password.
+- [ ] Redirect URLs on `casa-prod` hold only the live `/google-callback` address. No `localhost`, no `*`.
+- [ ] The privacy notice covers what Google sends us: name, email and picture address.
+- [ ] The Messenger and Facebook check (item 13) is done on a phone.
+- [ ] The user has accepted that Google's screen shows the `supabase.co` address until Google verifies the brand.
 
 **Before any site that uses `casa-test` is deployed:** the CAPTCHA and sender rule in section 8.
+
+**First phone check after a deployment:** on an iPhone, sign out, let someone else sign in, then press Back. The first person's name must not show. Only Edge was tested.
 
 **Later features**
 
 | Feature | Must do |
 | --- | --- |
-| User accounts | Test that an invitation never leaves a stranger's password working before giving a staff role (section 7). Reconsider the ban (section 6). Restore the "Invite user" template only then |
+| Reset password screen | Fix `src/auth/reset.ts` first: when the person resetting is inactive, it ends the stored session even if that belongs to someone else. End it only if it is the same person, as `src/auth/api.ts` does (code review, 2026-12-23) |
+| User accounts | Test that an invitation never leaves a stranger's password working before giving a staff role (section 7). Reconsider the ban (section 6). Restore the "Invite user" template only then. Changing a staff email must also remove or check a linked Google sign-in: the old Google account may otherwise still get in (**Unconfirmed**; test it) |
 | My profile | Let people correct a name and phone typed by a stranger. Recheck reset links sent for the sender's own account (section 7). Decide on "Require current password" with the change-password screen |

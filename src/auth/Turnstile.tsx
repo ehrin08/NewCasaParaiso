@@ -29,11 +29,14 @@ const loadTurnstile = () =>
 export function Turnstile({
   siteKey,
   onChange,
+  describedBy,
   ref,
 }: {
   /** null renders nothing: no widget and no token. */
   siteKey: string | null;
   onChange: (status: TurnstileStatus) => void;
+  /** The id of the screen's message about the check. */
+  describedBy?: string;
   ref?: Ref<TurnstileHandle>;
 }) {
   const group = useRef<HTMLDivElement>(null);
@@ -73,7 +76,14 @@ export function Turnstile({
 
   if (!siteKey) return null;
   return (
-    <div ref={group} role="group" aria-label="Security check" tabIndex={-1} className="turnstile">
+    <div
+      ref={group}
+      role="group"
+      aria-label="Security check"
+      aria-describedby={describedBy}
+      tabIndex={-1}
+      className="turnstile"
+    >
       <div ref={container} />
     </div>
   );

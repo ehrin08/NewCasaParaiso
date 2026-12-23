@@ -1,7 +1,7 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 import { describe, expect, test } from 'vitest';
 import { createApiClient } from '../../../src/auth/api.ts';
-import { fail, fakeFetch, me, MINUTE, ok, openTab, signedInTab } from './fakes.ts';
+import { fail, fakeFetch, me, MINUTE, ok, openTab, session, signedInTab } from './fakes.ts';
 
 const browserCode = expect.stringMatching(/^B-/);
 
@@ -162,5 +162,63 @@ describe('other answers', () => {
     const { api, shared } = await setup(me('admin'));
     await api.getMe();
     expect([...shared.values.values()].join()).not.toContain('admin');
+  });
+});
+
+describe('a late answer for someone who is no longer signed in here', () => {
+  const storedAs = (id: string) =>
+    JSON.stringify({ ...session(`access-${id}`), user: { id, email: `${id}@example.com` } });
+
+  /** A asks; before answer number `at` arrives, `then` changes the stored session. */
+  async function setupSwitch(at: number, then: string | null, ...replies: Response[]) {
+    const tab = await signedInTab();
+    tab.storage.setItem('casa.auth', storedAs('a'));
+    await tab.controller.check();
+    // A refresh keeps the same person.
+    tab.auth.refreshResult = {
+      session: { ...session('access-a2'), user: { id: 'a', email: 'a@example.com' } },
+      error: null,
+    };
+    const server = fakeFetch(...replies);
+    let count = 0;
+    const fetch: typeof server.fetch = async (input, init) => {
+      const reply = await server.fetch(input, init);
+      if (++count === at) {
+        if (then === null) await tab.controller.signOut();
+        else tab.storage.setItem('casa.auth', then);
+      }
+      return reply;
+    };
+    const api = createApiClient({ fetch, session: tab.controller });
+    return { ...tab, api, server };
+  }
+  const late = { kind: 'signed_out', reason: 'ended' };
+
+  test.each([
+    ['account_inactive', 1, [fail(403, 'account_inactive')]],
+    ['email_unverified', 1, [fail(403, 'email_unverified')]],
+    ['a second 401', 2, [fail(401, 'unauthenticated')]],
+  ] as const)('%s does not end the next person’s session', async (_name, at, replies) => {
+    const t = await setupSwitch(at, storedAs('b'), ...replies);
+    expect(await t.api.getMe()).toEqual(late);
+    expect(t.shared.values.get('casa.auth')).toBe(storedAs('b'));
+    expect(t.controller.getState()).toEqual({ status: 'signed_in', userId: 'b' });
+  });
+
+  test('a 401 is not repeated with the next person’s token', async () => {
+    const t = await setupSwitch(1, storedAs('b'), fail(401, 'unauthenticated'), me());
+    t.auth.refreshResult = { session: null, error: null };
+    t.auth.refreshSession = async () => ({
+      data: { session: { ...session('access-b'), user: { id: 'b', email: 'b@example.com' } } },
+      error: null,
+    });
+    expect(await t.api.getMe()).toEqual(late);
+    expect(t.server.calls).toHaveLength(1);
+  });
+
+  test('a refusal after signing out adds no notice', async () => {
+    const t = await setupSwitch(1, null, fail(403, 'account_inactive'));
+    expect(await t.api.getMe()).toEqual(late);
+    expect(t.controller.getState()).toEqual({ status: 'signed_out', notice: null, checkEmail: null });
   });
 });

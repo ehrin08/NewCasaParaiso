@@ -5,7 +5,7 @@ import type { Home } from '../../shared/api.ts';
 import { ROLE_HOME } from '../../shared/roles.ts';
 import { type Fetch, requestApi } from './api.ts';
 import type { AuthSession, TemporaryAuth } from './clients.ts';
-import { mapOtherError, type RequestProblem } from './errors.ts';
+import { mapOtherError, newReference, type RequestProblem } from './errors.ts';
 import type { SessionController } from './session.ts';
 
 export interface FlowDeps {
@@ -31,7 +31,13 @@ export async function finishSignIn(
   const answer = await requestApi(deps.fetch, '/api/me', tempSession.access_token);
   switch (answer.kind) {
     case 'ok': {
-      const error = await deps.session.handOver(tempSession);
+      let error: unknown;
+      try {
+        error = await deps.session.handOver(tempSession);
+      } catch {
+        // Storage full or blocked. The flows never reject.
+        return { kind: 'error', reference: newReference() };
+      }
       if (!error) return { kind: 'signed_in', home: ROLE_HOME[answer.data.role] };
       const problem = mapOtherError(error);
       return problem.kind === 'captcha_failed' ? { kind: 'unavailable' } : problem;
@@ -51,7 +57,7 @@ export async function finishSignIn(
 }
 
 /** Ends a temporary session that will not be used. Failing to do so changes nothing here. */
-export async function discard(auth: TemporaryAuth): Promise<void> {
+export async function discard(auth: Pick<TemporaryAuth, 'signOut'>): Promise<void> {
   try {
     await auth.signOut({ scope: 'local' });
   } catch {

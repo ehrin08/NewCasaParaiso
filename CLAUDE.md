@@ -100,7 +100,7 @@ Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It 
 
 ## Building
 
-Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`.
+Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass.
 
 | Command | Does |
 |---|---|
@@ -109,6 +109,7 @@ Write app code only for a feature plan the user has approved. The first one, `do
 | `npm run build`, `npm run preview` | Build, then serve the build on `http://localhost:4173` |
 | `npm run lint`, `npm run typecheck` | Check the code |
 | `npm test` | Unit and API tests. No network or keys |
+| `npm run test:e2e:standin` | Browser tests in Edge on ports 4173 and 4174. All outside services are faked. No keys |
 | `npm run check:secrets` | Check staged files for secrets. The PM runs it before every commit |
 
 `package.json` and `shared/api.ts` change only through the PM.

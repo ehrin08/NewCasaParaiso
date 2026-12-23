@@ -6,6 +6,8 @@ export interface AuthConfig {
   supabaseKey: string;
   /** null: no CAPTCHA widget and no token. */
   turnstileSiteKey: string | null;
+  /** Shows "Continue with Google". It does not turn Google off in Supabase. */
+  googleSignIn: boolean;
 }
 
 export function readConfig(env: object): AuthConfig {
@@ -25,5 +27,7 @@ export function readConfig(env: object): AuthConfig {
     supabaseUrl: required('VITE_SUPABASE_URL'),
     supabaseKey: required('VITE_SUPABASE_PUBLISHABLE_KEY'),
     turnstileSiteKey: read('VITE_TURNSTILE_SITE_KEY') || null,
+    // Exactly "on": not trimmed, unlike the others.
+    googleSignIn: values.VITE_GOOGLE_SIGN_IN === 'on',
   };
 }

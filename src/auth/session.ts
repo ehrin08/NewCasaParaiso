@@ -21,12 +21,13 @@ export type Notice = 'inactivity' | 'inactive' | 'ended';
 
 export type AuthState =
   | { status: 'loading' }
-  | { status: 'signed_in' }
+  /** `userId` comes from the stored session, only to notice a change of person. */
+  | { status: 'signed_in'; userId?: string }
   /** `checkEmail` is set when the app must show "Check your email" for that address. */
   | { status: 'signed_out'; notice: Notice | null; checkEmail: string | null };
 
 export type TokenResult =
-  | { kind: 'token'; token: string; email: string }
+  | { kind: 'token'; token: string; email: string; userId?: string }
   /** Nobody is signed in. */
   | { kind: 'none' }
   | { kind: 'signed_out'; reason: Notice }
@@ -44,6 +45,8 @@ export interface SessionController {
   tick(): Promise<void>;
   getToken(): Promise<TokenResult>;
   refresh(): Promise<TokenResult>;
+  /** Whether the stored session is still this person's. Never a question of rights. */
+  holds(userId: string | undefined): boolean;
   /** Gives a temporary session to the main client. Resolves to its error, or null. */
   handOver(session: AuthSession): Promise<unknown>;
   signOut(): Promise<void>;
@@ -59,6 +62,16 @@ function readTokens(stored: string): SessionTokens | null {
     return access_token && refresh_token ? { access_token, refresh_token } : null;
   } catch {
     return null;
+  }
+}
+
+/** Undefined for a session that cannot be read. */
+function readUserId(stored: string | null): string | undefined {
+  try {
+    const session = JSON.parse(stored ?? 'null') as { user?: { id?: unknown } } | null;
+    return typeof session?.user?.id === 'string' ? session.user.id : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -90,7 +103,7 @@ export function createSessionController(deps: {
 
   function setSignedIn() {
     heardNotice = null;
-    setState({ status: 'signed_in' });
+    setState({ status: 'signed_in', userId: readUserId(storage.getItem(SESSION_KEY)) });
   }
 
   function setSignedOut(notice: Notice | null, checkEmail: string | null = null) {
@@ -161,6 +174,7 @@ export function createSessionController(deps: {
         kind: 'token',
         token: data.session.access_token,
         email: data.session.user.email ?? '',
+        userId: data.session.user.id,
       };
     }
     const { name } = errorParts(error);
@@ -215,16 +229,28 @@ export function createSessionController(deps: {
     getToken,
     refresh: () => token(() => auth.refreshSession()),
     async handOver(session) {
-      // The time first: otherwise the idle check could see a session without one.
-      storage.setItem(ACTIVITY_KEY, String(now()));
-      const { error } = await auth.setSession({
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-      });
-      if (error) return error;
-      setSignedIn();
-      return null;
+      try {
+        // The time first: otherwise the idle check could see a session without one.
+        storage.setItem(ACTIVITY_KEY, String(now()));
+        const { error } = await auth.setSession({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        });
+        if (error) return error;
+        setSignedIn();
+        return null;
+      } catch (error) {
+        // Storage full or blocked: leave no half-stored session behind.
+        // Only the one being handed over: another tab may have stored its own meanwhile.
+        const stored = storage.getItem(SESSION_KEY);
+        if (stored !== null && readTokens(stored)?.access_token === session.access_token) {
+          storage.removeItem(SESSION_KEY);
+        }
+        sync();
+        throw error;
+      }
     },
+    holds: (userId) => hasSession() && readUserId(storage.getItem(SESSION_KEY)) === userId,
     signOut: () => end(null),
     end,
     onStorage(key, newValue) {

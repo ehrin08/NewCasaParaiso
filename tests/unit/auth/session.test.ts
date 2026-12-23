@@ -333,3 +333,76 @@ test('a refusal about an old session leaves a new one alone (finding 4)', async 
   expect(await controller.refresh()).toMatchObject({ kind: 'token', token: 'other-tab' });
   expect(shared.values.has('casa.auth')).toBe(true);
 });
+
+describe('whose session it is', () => {
+  const storedAs = (id: string, token = `access-${id}`) =>
+    JSON.stringify({ ...session(token), user: { id, email: `${id}@example.com` } });
+
+  async function tabOf(id: string) {
+    const shared = new SharedStorage();
+    const clock = new Clock();
+    shared.values.set('casa.auth', storedAs(id));
+    shared.values.set('casa.lastActivity', String(clock.now()));
+    const a = openTab(shared, clock);
+    const b = openTab(shared, clock);
+    a.controller.start();
+    b.controller.start();
+    let told = 0;
+    a.controller.subscribe(() => told++);
+    return { a, b, told: () => told };
+  }
+
+  test('the signed-in state carries the stored user id', async () => {
+    const { a } = await tabOf('a');
+    expect(a.controller.getState()).toEqual({ status: 'signed_in', userId: 'a' });
+  });
+
+  test('another tab replacing one person with another tells the listeners', async () => {
+    const { a, b, told } = await tabOf('a');
+    b.storage.setItem('casa.auth', storedAs('b'));
+    expect(a.controller.getState()).toEqual({ status: 'signed_in', userId: 'b' });
+    expect(told()).toBe(1);
+  });
+
+  test('a token refresh tells nobody', async () => {
+    const { a, b, told } = await tabOf('a');
+    b.storage.setItem('casa.auth', storedAs('a', 'access-a2'));
+    await a.controller.tick();
+    expect(told()).toBe(0);
+  });
+
+  test.each(['{not json', 'null', '{}'])('an unreadable stored session %j is safe', async (raw) => {
+    const { a, b } = await tabOf('a');
+    b.storage.setItem('casa.auth', raw);
+    expect(a.controller.getState()).toEqual({ status: 'signed_in' });
+  });
+});
+
+describe('a browser that will not store', () => {
+  test('a failed hand-over leaves a session another tab has just stored', async () => {
+    const shared = new SharedStorage();
+    const one = openTab(shared);
+    const two = openTab(shared, one.clock);
+    one.controller.start();
+    two.controller.start();
+    one.auth.setSession = async () => {
+      await two.controller.handOver(session('access-c'));
+      throw new Error('quota');
+    };
+    await expect(one.controller.handOver(session('access-b'))).rejects.toThrow('quota');
+    expect(shared.values.get('casa.auth')).toBe(JSON.stringify(session('access-c')));
+    expect(one.controller.getState()).toEqual({ status: 'signed_in' });
+  });
+
+  test('a hand-over that throws part-way leaves no session', async () => {
+    const tab = openTab();
+    tab.controller.start();
+    tab.auth.setSession = async () => {
+      tab.storage.setItem('casa.auth', JSON.stringify(session()));
+      throw new Error('quota');
+    };
+    await expect(tab.controller.handOver(session())).rejects.toThrow('quota');
+    expect(tab.shared.values.has('casa.auth')).toBe(false);
+    expect(tab.controller.getState()).toEqual(signedOut());
+  });
+});

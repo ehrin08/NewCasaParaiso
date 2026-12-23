@@ -1,0 +1,372 @@
+/* Signed-out, one-column and signed-in layouts: screen spec sections 3 and 5.8. */
+
+.business {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.logo {
+  display: block;
+  flex: none;
+  width: 204px;
+  height: 70px;
+  object-fit: contain;
+}
+
+/* Signed-out shell with the photo. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.auth-photo {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 0 0 160px 0;
+  background: var(--photo-shade);
+}
+
+.auth-photo .logo {
+  margin: 16px 0 0 clamp(20px, 5vw, 72px);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.scene-photo,
+.scene-glow {
+  position: absolute;
+  inset: 0;
+}
+
+.scene-photo {
+  background: url('./assets/treatment-room.jpg') 56% 0 / cover;
+}
+
+.scene-glow {
+  background: radial-gradient(46% 60% at 66% 0, rgb(255 196 120 / 62%), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.35;
+}
+
+.scene::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(34 21 12 / 20%), transparent 160px);
+  content: '';
+}
+
+.motion-button {
+  position: absolute;
+  bottom: 24px;
+  left: clamp(20px, 5vw, 72px);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--photo-shade);
+  color: #fffcf7;
+  font: 600 0.9375rem var(--body-font);
+  cursor: pointer;
+}
+
+/* Inside the button, so that the curve cannot clip it and it sits on the dark fill. */
+.motion-button:focus-visible {
+  outline: 3px solid var(--brass-light);
+  outline-offset: -5px;
+}
+
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 52px 20px;
+}
+
+.box {
+  width: 100%;
+  max-width: 27rem;
+}
+
+.box > .business {
+  margin-bottom: 24px;
+  color: var(--muted);
+}
+
+.box h1 {
+  font-size: clamp(2.125rem, 4vw, 3rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-photo {
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+
+  .scene-glow {
+    animation: breathe 4.2s var(--soft) infinite alternate;
+  }
+
+  .still .scene-photo,
+  .still .scene-glow {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.03);
+  }
+
+  to {
+    transform: scale(1.17) translate(-2.2%, -1.6%);
+  }
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.1;
+  }
+
+  to {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-button {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth-photo {
+    position: relative;
+    height: 210px;
+    border-radius: 0 0 90px 0;
+  }
+
+  .scene-photo {
+    background-position: 60% 0;
+  }
+
+  .motion-button {
+    bottom: 12px;
+    left: 12px;
+  }
+
+  .auth-main {
+    justify-content: flex-start;
+    padding: 32px 20px 48px;
+  }
+}
+
+/* One column: error pages and the setup message. */
+.plain-top {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 16px clamp(20px, 5vw, 72px) 0;
+}
+
+.column {
+  max-width: calc(36rem + 40px);
+  margin: 0 auto;
+  padding: clamp(40px, 9vh, 112px) 20px 48px;
+}
+
+.column > .business {
+  margin-bottom: 24px;
+  color: var(--muted);
+}
+
+.column .error-page h1,
+.app .error-page h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+.app .error-page {
+  max-width: calc(36rem + 40px);
+  margin: 0 auto;
+  padding: clamp(48px, 11vh, 130px) 20px 48px;
+}
+
+.error-number {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+/* First load. */
+.first-load {
+  padding: 96px 20px 48px;
+  text-align: center;
+}
+
+/* Signed-in shell. */
+.app {
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  min-height: 66px;
+  padding: 10px clamp(16px, 2.4vw, 32px);
+  background: var(--paper);
+}
+
+.staff .bar {
+  border-bottom: 1px solid var(--border);
+}
+
+.bar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.bar nav a:hover {
+  text-decoration: underline;
+}
+
+.bar nav a[aria-current='page'] {
+  background: var(--palm-tint);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.who > div {
+  max-width: 16rem;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.who b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who span {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.who .btn {
+  flex: none;
+}
+
+.page {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: clamp(36px, 6vw, 80px) clamp(20px, 5vw, 72px);
+}
+
+.page h1 {
+  font-size: clamp(2.25rem, 4.6vw, 3.75rem);
+}
+
+.staff .page {
+  padding-block: 28px;
+}
+
+.staff h1 {
+  font-weight: 700;
+}
+
+.staff .page h1 {
+  font-size: 1.75rem;
+}
+
+@media (max-width: 767px) {
+  .logo {
+    width: 126px;
+    height: 44px;
+  }
+
+  .auth-photo .logo {
+    margin-top: 10px;
+  }
+
+  /* Three rows: business name; name, role and "Sign out"; the menu. */
+  .bar > .business,
+  .bar nav,
+  .who {
+    width: 100%;
+  }
+
+  .who {
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .who > div {
+    max-width: none;
+    text-align: left;
+  }
+}
+
+/* One row from 768 px: everything keeps its width, and a long name is cut short. */
+@media (min-width: 768px) {
+  .bar {
+    flex-wrap: nowrap;
+    column-gap: clamp(16px, 2.6vw, 28px);
+  }
+
+  .bar > .business,
+  .bar nav {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .who {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+
+/* Scripts off. */
+.noscript {
+  padding: 48px 20px;
+  text-align: center;
+}

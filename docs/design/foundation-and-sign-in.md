@@ -2,6 +2,7 @@
 
 - **Status:** Approved by the user on 2026-12-22, including the wording marked (P). **The look changed the same day:** the user approved [Lamplight 4](lamplight-4/README.md), and sections 1 to 3, 5.4, 5.7 and 5.8 now follow it. Fields, messages, validation, states and flows did not change.
 - **Date:** 2026-12-22
+- **Added 2026-12-23:** "Continue with Google", approved by the user (sections 1.5, 2.3, 3.6, 5.9, and lines in 5.1, 5.3, 5.4, 5.6, 6 and 9). Also settles "Pause movement" and steam on the signed-out photo (1.5). Wording newly marked (P) in these additions is proposed, not yet approved.
 - **Requirements:** [foundation-and-sign-in](../requirements/foundation-and-sign-in.md). "AC-n" and "section 7" refer to it.
 - **Sources:** handover [brand](../handover/05-design/brand.md), [components](../handover/05-design/components.md), [page layouts](../handover/05-design/page-layouts.md), [screens](../handover/02-product/screens.md), [voice and copy](../handover/01-business/voice-and-copy.md), [assets](../handover/06-assets/README.md), and [0002](../decisions/0002-pre-build-decisions.md).
 - **Technical design:** [0003](../decisions/0003-foundation-and-sign-in-design.md). It answers section 9.
@@ -76,6 +77,25 @@ Calculated with the WCAG 2.x formula.
 
 With `prefers-reduced-motion`, show everything still. Stop loops when the tab is hidden or the photo is off screen. The sign-in photo loops for longer than 5 seconds, so it needs a "Pause movement" button (P), which the preview shows only on the homepage.
 
+### 1.5 Signed-out photo: this build
+
+This settles the "Sign-in photo" row in 1.4.
+
+- **Steam is left out of this build.** No canvas and no WebGL. The slow zoom and the lamp glow stay.
+- **"Pause movement" button** (P) on every signed-out screen that shows the photo, including 5.9.
+
+| Item | Spec |
+| --- | --- |
+| Element | `<button type="button">` over the photo, in the shell header, above the image layers |
+| Desktop (1024 px and up) | Bottom left of the photo column: left edge in line with the logo, 24 px from the bottom. The curve is at the lower right, so nothing is clipped |
+| Below 1024 px | Bottom left of the 210 px photo: 12 px from the left and bottom. It must not overlap the logo, including at 320 px |
+| Look | At least 44 px high, 16 px side padding, fully round. Solid `photo-shade` fill (no transparency), `paper` text, 15 px, 600 |
+| Focus | 3 px `brass-light` outline drawn inside the button (`outline-offset: -5px`), so it is not clipped and always sits on the dark fill |
+| Label | "Pause movement" (P) while moving, "Play movement" (P) while paused. The label is the state, so no `aria-pressed`. Focus stays on the button |
+| Effect | Pauses the zoom and glow where they are (a class on the photo container). Play resumes. The choice lasts while the app stays open, across signed-out screens. It is not stored |
+| Reduced motion | The photo is still and the button is hidden with `display: none`, so it is out of the tab order |
+| Tab order | After the skip link, before `<main>` |
+
 ## 2. Shared parts
 
 | Part | Spec |
@@ -85,7 +105,7 @@ With `prefers-reduced-motion`, show everything still. Stop loops when the tab is
 | Secondary button | No fill, `field-edge` hairline, `ink` text |
 | Text link | `cacao`, underlined |
 | Field | Label above. Optional help below the label. Input 54 px, `field-edge` border. Error below, `danger-text`, with a "!" icon |
-| Password field | Input with a "Show" / "Hide" text button inside at the right. Accessible name "Show password" (P) or "Show confirm password" (P); `aria-pressed` true when text is visible. `type="button"` |
+| Password field | Input with a "Show" / "Hide" text button inside at the right. Accessible name "Show password" (P) or "Show confirm password" (P), changing to "Hide password" or "Hide confirm password" (P) with the visible text. No `aria-pressed`, because the name already gives the state. `type="button"` |
 | Form alert | Box above the first field, tone by meaning, icon plus text. Errors `role="alert"`; notices `role="status"`. `tabindex="-1"` so it can take focus |
 | Pending button | Text changes (for example "Signing in..."), `aria-disabled="true"`, full opacity. Further presses do nothing. Fields stay readable |
 | Toast | Existing pattern: top centre, 6 s, pauses on hover and focus, close button, announced politely |
@@ -97,7 +117,7 @@ With `prefers-reduced-motion`, show everything still. Stop loops when the tab is
 | Topic | Rule |
 | --- | --- |
 | Validation | The app shows messages, not the browser (`novalidate`) |
-| On blur | Check only if the field has a value. An untouched empty field shows nothing |
+| On blur | Check only if the field has a value. An untouched empty field shows nothing. When the person leaves the field by pressing something else, show the message after that press, so the button or link does not move from under the finger |
 | On submit | Check all fields. Focus the first invalid field |
 | After an error | Re-check that field on each change. Remove the message once valid |
 | Accessibility | Invalid input has `aria-invalid="true"` and `aria-describedby` pointing to its error. Required inputs have `aria-required="true"` |
@@ -119,6 +139,56 @@ The form keeps every value unless a screen says otherwise. Focus moves to the fo
 Never show provider error text or codes.
 
 **Two different limits.** A limit on how often this device may make requests shows the 429 text. A limit on **sending email** (60 seconds per person, or the hourly limit) is never shown: the screen behaves as if the email was sent (AC-17, AC-28). This also applies to sign-up, and to a failure to send the email.
+
+### 2.3 Continue with Google
+
+Used on Sign up (5.1) and Sign in (5.4) only.
+
+**Setting.** Show the button and divider only when the app setting `VITE_GOOGLE_SIGN_IN` is exactly `on`. Otherwise render neither, and leave no space.
+
+**Order on the screen:** headings, then any notice or form alert, then the Google button, the "or" divider, the form. The form alert therefore sits above the Google button. Spacing: 28 px above the button, 18 px above and below the divider (it replaces the form's usual top margin).
+
+**Button**
+
+| Item | Spec |
+| --- | --- |
+| Element | `<button type="button">`, outside the `<form>`, so Enter in a field never presses it |
+| Text | "Continue with Google" |
+| Style | Google's light button: `#FFFFFF` fill, 1 px `#747775` border inside, `#1F1F1F` 17 px bold text, fully round. Hover `#F2F2F2`. Full width, 56 px high |
+| Content | Mark, 12 px gap, text, centred as one group. Text may wrap at 320 px; the mark does not shrink |
+| Mark | Google's standard multi-colour G, 20 x 20 px, as inline SVG with `aria-hidden="true"` and `focusable="false"`. It sits straight on the white button, with no circle |
+| Branding | The four colours are fixed: no recolouring, one-colour version, tint, filter or opacity, in any state. Do not stretch or redraw it |
+| Focus | Standard: 3 px `cacao` outline, 3 px offset |
+| CAPTCHA | None. Pressing it does not check the form fields or touch the widget |
+
+Use this SVG. Set the size with a class. `fill` attributes are allowed; no `style` attribute, outside image or Google script.
+
+```html
+<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+</svg>
+```
+
+**Pressing it** leaves this tab (no pop-up) for Google's page, which always asks which account to use. Google returns to `/google-callback` (5.9).
+
+| State | Behaviour |
+| --- | --- |
+| Pending | Text "Opening Google..." (P), mark stays. `aria-disabled="true"`, full opacity, further presses do nothing. Focus stays on it |
+| Rest of the form while pending | The submit button keeps its label and gets `aria-disabled="true"`; clicking it or pressing Enter does nothing. Fields stay readable and editable and show no new validation. Password fields are emptied at once, so the Back button cannot bring a typed password back. Other values stay until the page is left. CAPTCHA and links are unchanged. An old form alert or notice is removed |
+| While the password form is pending | The Google button gets `aria-disabled="true"` |
+| Offline, or the redirect cannot start | Do not leave. Show the network failure alert from 2.2, focus it, restore both buttons |
+| Still on the page after 10 seconds (P) | Same as above |
+| Back from Google's page | If the browser restores the old page (`pageshow`, persisted), reset both buttons to their normal state. No alert |
+
+**Divider**
+
+| Item | Spec |
+| --- | --- |
+| Content | The visible word "or", `muted`, 15 px, centred, with a 1 px `border` line on each side |
+| Accessibility | A plain `<p>` with the text "or", which screen readers read. The lines are CSS pseudo-elements. No `<hr>` or `role="separator"`, which would hide or repeat the word. Not focusable |
 
 ## 3. Shells
 
@@ -190,6 +260,23 @@ Nail staff and massage therapists share the `therapist` role ([0002](../decision
 
 While the app checks who is signed in, show only `bg`, the business name and the loading pill. No protected content and no sign-in form may flash first (AC-23, AC-45). The stored role never decides what to show; the server's answer does.
 
+### 3.6 Browser titles
+
+`{Page}` in "{Page} | Casa Paraiso Body and Wellness Spa", for the signed-out screens (P):
+
+| Screen | `{Page}` |
+| --- | --- |
+| Sign up | "Sign up" |
+| Check your email | "Check your email" |
+| Confirm your email | "Confirm your email" |
+| Sign in | "Sign in" |
+| Forgot password | "Forgot password" |
+| Reset password | "Set a new password" |
+| Link not valid | "Link not valid" |
+| `/google-callback` | "Signing you in" |
+
+Home pages use 5.7.
+
 ## 4. CAPTCHA
 
 | Topic | Spec |
@@ -202,7 +289,7 @@ While the app checks who is signed in, show only `bg`, the business name and the
 | Cannot load (blocked, offline, no answer in 10 s) | Alert in its place: "The security check could not load. Check your connection or content blocker, then try again." (P) with a "Try again" (P) button that reloads the widget only. Fields keep their values |
 | Submit without a token | Button stays enabled. Nothing is sent. Message under the widget: "Complete the security check, then submit again." (P). Focus the widget area |
 | Token expired or challenge failed | Reset the widget. "The security check expired. Please complete it again." (P) |
-| Server rejects the token | "The security check did not pass. Please try again." (P). Reset the widget |
+| Server rejects the token | In the form alert: "The security check did not pass. Please try again." (P). Reset the widget |
 | After every submit | Reset the widget. A token is used once |
 | Naming | The widget's container is a group labelled "Security check" (P) |
 
@@ -214,6 +301,8 @@ The Tech Lead confirms the provider and that its widget works under the content 
 
 **Heading (`h1`):** "Create your spa account"
 **Intro:** "Register as a customer of Casa Paraiso." (P) The handover line mentions appointments, which are not built.
+
+"Continue with Google" and the "or" divider (2.3) sit between the intro and the form.
 
 | # | Label | Type | `autocomplete` | Other attributes | Help |
 | --- | --- | --- | --- | --- | --- |
@@ -275,12 +364,14 @@ Never put the email in the address bar.
 | State | Behaviour |
 | --- | --- |
 | Loading | Pending button |
-| Success | Success alert "Verification link sent." for any address. Button becomes unavailable for 60 seconds, with text under it: "You can send again in {n} seconds." (P). The count is not announced each second. Then the button returns |
+| Success | Success alert "Verification link sent." for any address. Button becomes unavailable for 60 seconds, also after leaving the screen and coming back, with text under it: "You can send again in {n} seconds." (P). The count is not announced each second. Then the button returns |
 | Email limit | Same as success (AC-17) |
 | Error | Section 2.2 |
 | Signed in already | Go to own home |
 
 ### 5.3 Confirm your email (from the email link)
+
+**Build later,** after trials.
 
 The link opens this screen on any device. Opening it changes nothing. The account is verified only after the right email and password are entered (AC-13).
 
@@ -306,6 +397,8 @@ A link with missing or broken parts shows "Link not valid" at once.
 **Heading:** "Welcome to Casa Paraiso"
 **Line under it:** "Your calm doorway"
 
+"Continue with Google" and the "or" divider (2.3) sit between the line (and any notice or alert) and the form.
+
 | # | Label | Type | `autocomplete` | Other |
 | --- | --- | --- | --- | --- |
 | 1 | Email | `email` | `username` | `autocapitalize="none"`, `spellcheck="false"` |
@@ -329,7 +422,7 @@ No length rule on this password.
 | Other errors | Section 2.2. Keep both fields |
 | Signed in already | Go to own home (AC-44) |
 
-The Forgot password link carries the typed email over in memory, not in the address.
+The Forgot password link carries the typed email over in memory, not in the address. A carried email is forgotten once the person leaves the screen it was carried to, here and on Check your email, so the next person on a shared device cannot find it with Back.
 
 **Notices at the top of this screen**
 
@@ -338,6 +431,7 @@ The Forgot password link carries the typed email over in memory, not in the addr
 | Inactivity (AC-33, AC-37) | Info | "You were signed out after 120 minutes without activity. Please sign in again." |
 | Account switched off (AC-38) | Error | "This account is inactive. Please contact an administrator." |
 | Session ended for another reason | Info | "Your session has ended. Please sign in again." (P) |
+| Google sign-in cancelled or failed (5.9) | Error | "Google sign-in could not be completed. Please try again." |
 
 A notice shows once. It is gone after a reload or a new submit.
 
@@ -356,6 +450,8 @@ One field: Email (`email`, `autocomplete="email"`, same messages as Sign up). CA
 | Signed in already | Go to own home (P) |
 
 ### 5.6 Reset password (from the email link)
+
+**Build later,** after trials.
 
 Signed-out shell. Opening the link must not open any app page or show the signed-in shell until the new password is saved. Leaving without saving leaves the person signed out.
 
@@ -379,7 +475,7 @@ Both have show/hide. Primary "Save password" (P), pending "Saving..." (P). No CA
 
 ### 5.7 Home pages
 
-Signed-in shell. Each has an `h1`, one line under it, and one empty state card. The line joins the label and subtitle below, for example "{date}. You are signed in." Customer pages use Belleza; staff pages use Nunito Sans. No counts, charts, tables, sample names or buttons for unbuilt features.
+Signed-in shell. Each has an `h1`, one line under it, and one empty state card. The line joins the label and subtitle below, for example "{date}. You are signed in." On My appointments it is only "You are signed in.", because the menu already names the page. Customer pages use Belleza; staff pages use Nunito Sans. No counts, charts, tables, sample names or buttons for unbuilt features.
 
 | Page (browser title) | Roles | Small label | `h1` | Subtitle |
 | --- | --- | --- | --- | --- |
@@ -430,6 +526,46 @@ No card. A centred column (max 36rem), left aligned: "Error {number}" (`muted`),
 
 If scripts are off, show the business name and "Turn on JavaScript to use this app." (P).
 
+### 5.9 Return from Google (`/google-callback`)
+
+A waiting screen in the signed-out shell. It has no form, no actions of its own and no "Need help?" line. It is shown at once, in place of the first-load screen (3.5).
+
+| Order | Item |
+| --- | --- |
+| 1 | Business name |
+| 2 | `h1` "Signing you in" (P), same style as Sign in |
+| 3 | A `role="status"` line: "Please wait a moment." (P) |
+| 4 | The loading pill (section 2), shown after 300 ms |
+
+**No flash.** Until the server has answered, show no sign-in form, Google button, home content, name or role.
+
+**Focus and announcement.** Title as in 3.6. Focus the `h1`. The status line is in the page from the start, so later text changes are announced politely.
+
+**Slow network**
+
+| After | Behaviour |
+| --- | --- |
+| 8 seconds (P) | Status line changes to "This is taking longer than usual." (P). Keep waiting |
+| Until every request has ended | Keep waiting. The page has no cutoff of its own: each request ends by itself after 15 seconds, then the result below shows. A page cutoff could let a late answer sign someone in behind Sign in (0003) |
+
+**Results.** Always replace the history entry, so Back does not return here. Remove Google's codes from the address as soon as they are read.
+
+| Result | Behaviour |
+| --- | --- |
+| New email | Customer account is made. Go to My appointments |
+| Existing verified account, active | Go to the role's home. Role and name do not change ([accounts](../handover/03-rules/accounts-and-security.md)) |
+| Account switched off | No session stays. Sign in with "This account is inactive. Please contact an administrator." |
+| Cancelled, failed, or opened directly while signed out | Sign in with error alert "Google sign-in could not be completed. Please try again." |
+| Opened directly while signed in | Go to own home, no alert (AC-44) |
+| Setting not `on` | Treat as opened directly |
+| Request limit (429) | Sign in with the request limit alert from 2.2 |
+| Network failure or service down (503) | Sign in with the network failure alert from 2.2 |
+| Unexpected error (500) | Sign in with the unexpected error alert from 2.2, with its reference code |
+
+For every row that ends on Sign in, discard the session that came from Google. It is never stored before the server accepts the person.
+
+**Arriving on Sign in.** Pass the reason inside the app, not in the address. Show one alert at the top (tone Error, `role="alert"`, `tabindex="-1"`, "!" icon) and move focus to it instead of the `h1`. Email and password are empty; the Google button is ready. The next Tab goes to the Google button (or to Email if the setting is off). Like other notices, it shows once: gone after a reload, a new submit or a new Google press. Nothing retries by itself.
+
 ## 6. Flows
 
 ```
@@ -437,6 +573,7 @@ Sign up -> Check your email -> (email link) -> Confirm your email -> Role home
 Sign in -> unverified -> Check your email
 Sign in -> Forgot password -> (email link) -> Reset password -> Role home
 (email link expired or used) -> Link not valid -> send again / request new link
+Sign in or Sign up -> Continue with Google -> Google (choose account) -> /google-callback -> Role home, or Sign in with an alert
 ```
 
 | Event | What the person sees |
@@ -502,3 +639,7 @@ No screen of their own: AC-1 to 4, 6 to 10, 14, 15, 42, 46 to 50, 55 to 58, 60.
 | 11 | A reference code made in the browser cannot be looked up in server records | Still shown, to meet AC-51 | Tech Lead: record it if possible |
 | 12 | CAPTCHA widgets may need style or frame permissions under the strict policy | None | Tech Lead |
 | 13 | The logo is a square JPG with wide white margins; no header version exists | Text name in the signed-in top bar | User or client |
+| 14 | Solved: Google sign-in has its own [requirements](../requirements/google-sign-in.md), G-1 to G-15 | None | None |
+| 15 | Google sign-in for an email whose account was never verified | The owner gets in and the old password stops working (G-9). Nothing extra on screen | User and Tech Lead: trial before the button is turned on |
+| 16 | Google is believed to refuse sign-in inside some in-app browsers, such as Messenger's (not checked) | No special handling | Tech Lead: try it in trials |
+| 17 | [Google's branding rules](https://developers.google.com/identity/branding-guidelines), read on 2026-12-23, give Google Sans as the button font. We use Nunito Sans | Fill, border and text colours follow the rules | PM: recheck before asking Google for brand verification |

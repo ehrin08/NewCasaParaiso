@@ -173,3 +173,16 @@ test('sign out clears this browser', async () => {
   expect(tab.auth.calls).toContain('revoke access-1');
   expect(tab.shared.values.has('casa.auth')).toBe(false);
 });
+
+test('sign-in resolves with a browser code when the session cannot be stored', async () => {
+  const t = await flowSetup();
+  t.script.signInWithPassword = [{ session: session() }];
+  t.auth.setSession = async () => {
+    throw new Error('quota');
+  };
+  expect(await createAuthActions(t.deps).signIn({ email: 'ana@example.com', password: 'secret-1' })).toEqual({
+    kind: 'error',
+    reference: expect.stringMatching(/^B-/),
+  });
+  expect(t.shared.values.has('casa.auth')).toBe(false);
+});

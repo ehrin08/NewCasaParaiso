@@ -18,6 +18,7 @@ const jwt = (role: string) =>
 const secretKey = join_('sb_', 'secret_', tail.slice(0, 31));
 const publishableKey = join_('sb_', 'publishable_', tail.slice(0, 31));
 const accessToken = join_('sbp', '_', '0123456789abcdef'.repeat(3).slice(0, 40));
+const googleSecret = join_('GOC', 'SPX-', tail.slice(0, 28));
 const serviceRole = jwt('service_role');
 const dbPassword = join_('Zq', '%40', 'made-up-pw');
 const address = databaseUrl({ password: dbPassword, host: 'db.example.test' });
@@ -26,6 +27,7 @@ const testPassword = join_('made-up-test-account-', 'password-0123456789');
 const kinds: [string, string][] = [
   ['a secret key', secretKey],
   ['an access token', accessToken],
+  ['a Google client secret', googleSecret],
   ['a service_role token', serviceRole],
   ['a database address with a password', address],
   ['a password in the address query', join_('postgres', '://db.example.test/x?', 'password=', 'hunter2hunter2')],
@@ -87,6 +89,7 @@ describe.each([
         join_('sb_', 'secret_...'),
         join_('sb_', 'publishable_...'),
         'sbp_...',
+        join_('GOC', 'SPX-...'),
         jwt('anon'),
         databaseUrl({ password: '[YOUR-PASSWORD]' }),
         databaseUrl({ password: '<password>' }),
