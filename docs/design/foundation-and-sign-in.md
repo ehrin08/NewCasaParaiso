@@ -1,10 +1,11 @@
 # Screen spec: Foundation and sign-in
 
-- **Status:** Approved by the user on 2026-12-22, including the wording marked (P). Nothing is built yet.
+- **Status:** Approved by the user on 2026-12-22, including the wording marked (P). **The look changed the same day:** the user approved [Lamplight 4](lamplight-4/README.md), and sections 1 to 3, 5.4, 5.7 and 5.8 now follow it. Fields, messages, validation, states and flows did not change.
 - **Date:** 2026-12-22
 - **Requirements:** [foundation-and-sign-in](../requirements/foundation-and-sign-in.md). "AC-n" and "section 7" refer to it.
 - **Sources:** handover [brand](../handover/05-design/brand.md), [components](../handover/05-design/components.md), [page layouts](../handover/05-design/page-layouts.md), [screens](../handover/02-product/screens.md), [voice and copy](../handover/01-business/voice-and-copy.md), [assets](../handover/06-assets/README.md), and [0002](../decisions/0002-pre-build-decisions.md).
 - **Technical design:** [0003](../decisions/0003-foundation-and-sign-in-design.md). It answers section 9.
+- **Look to match:** the [clickable preview](lamplight-4/index.html). It is a drawing, not code to copy: it uses inline scripts and Google Fonts, which our security policy blocks.
 - **(P)** marks wording proposed here. Section 7 wording is used exactly. Other quoted text comes from the handover.
 - `{braces}` marks a value filled in by the app.
 
@@ -16,88 +17,80 @@ No inline scripts, no `style` attributes. Style with stylesheets and class names
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| `cacao` | `#7A3E14` | Links, small labels, secondary button text, focus ring on light |
-| `palm` | `#4F6A4E` | Primary button |
-| `palm-dark` | `#334736` | Primary hover, drawer |
-| `palm-tint` | `#E8F2E5` | Icon circles |
-| `brass-light` | `#D4AF73` | Focus ring and active indicator on dark |
-| `sand` | `#F3EBDD` | Secondary hover, sign-in side panel |
-| `paper` | `#FFFCF7` | Cards, top bar, inputs |
-| `bg` | `#F5F0E7` | Page background (fades from `paper` over the top 36rem) |
-| `ink` | `#232620` | Body text |
+| `bg` | `#F5F0E7` | Page background, flat |
+| `paper` | `#FFFCF7` | Inputs, cards, text on dark |
+| `ink` | `#232620` | Text |
 | `muted` | `#67675F` | Secondary text |
-| `border` | `#DCD2C2` | Decorative hairlines only (cards, dividers) |
-| `field-edge` (new) | `#8A8071` | Input borders |
-| `drawer-active` (new) | `#4A5339` | Active drawer link background |
-| `danger-text` / `danger-bg` | `#852E28` / `#FFE3DE` | Errors |
-| `danger-edge` | `#A92D23` | Invalid input border |
+| `cacao` | `#7A3E14` | Links, focus ring on light |
+| `palm` | `#4F6A4E` | Primary button |
+| `palm-dark` | `#334736` | Primary hover |
+| `palm-tint` | `#E8F2E5` | Current menu link, secondary hover |
+| `brass-light` | `#D4AF73` | Focus ring on dark |
+| `border` | `#DCD2C2` | Decorative hairlines only |
+| `field-edge` | `#8A8071` | Input and secondary button borders |
+| `photo-shade` | `#22150C` | Shade over photos |
+| `danger-text` / `danger-bg` / `danger-edge` | `#852E28` / `#FFE3DE` / `#A92D23` | Errors |
 | `success-text` / `success-bg` | `#20482B` / `#E2F1DD` | Success |
 | `info-text` / `info-bg` | `#234761` / `#E0EFFA` | Information |
 
+Staff pages (everyone except customers) use a plainer set: `bg` `#F6F6F3`, surface `#FFFFFF`, `muted` `#5F6059`, `border` `#DDDDD6`. The rest is the same.
+
 ### 1.2 Contrast
 
-Computed by hand from the WCAG 2.x relative luminance formula. Not checked with a tool.
+Calculated with the WCAG 2.x formula.
 
-| Pair | Ratio | Needs | Result |
-| --- | --- | --- | --- |
-| `ink` on `paper` / `bg` / `sand` | 14.98 / 13.51 / 12.95 | 4.5 | Pass |
-| `muted` on `paper` / `bg` / `sand` | 5.57 / 5.02 / 4.82 | 4.5 | Pass |
-| `cacao` on `paper` / `bg` / `sand` | 8.12 / 7.32 / 7.02 | 4.5 | Pass |
-| White on `palm` (primary button) | 5.99 | 4.5 | Pass |
-| White on `palm-dark` (hover) | 10.02 | 4.5 | Pass |
-| `paper` on `palm-dark` (drawer) | 9.79 | 4.5 | Pass |
-| `paper` on `drawer-active` | 7.93 | 4.5 | Pass |
-| `danger-text` on `paper` / `danger-bg` | 8.48 / 7.15 | 4.5 | Pass |
-| `success-text` on `success-bg` | 8.83 | 4.5 | Pass |
-| `info-text` on `info-bg` | 8.34 | 4.5 | Pass |
-| `field-edge` on `paper` / `bg` | 3.80 / 3.42 | 3 | Pass |
-| `danger-edge` on `paper` | 6.65 | 3 | Pass |
-| `cacao` focus ring on `bg` / `sand` | 7.32 / 7.02 | 3 | Pass |
-| `brass-light` ring on `palm-dark` | 4.86 | 3 | Pass |
-
-**Brand pairs that fail, and the fix**
-
-| Brand pair | Ratio | Fix used here |
+| Pair | Ratio | Needs |
 | --- | --- | --- |
-| Brass `#B38745` focus ring on `bg` / `sand` (on `paper` it is 3.17) | 2.86 / 2.74, needs 3 | Ring is `cacao` on light surfaces, `brass-light` on dark |
-| Border `#DCD2C2` as an input edge on `paper` | 1.46, needs 3 | Inputs use `field-edge`. `border` stays for decoration |
-
-Brass is not used for any text or for the focus ring.
+| `ink` on `bg` | 13.51 | 4.5 |
+| `muted` on `bg` | 5.02 | 4.5 |
+| Staff `muted` on staff `bg` | 5.87 | 4.5 |
+| `cacao` on `bg` | 7.32 | 4.5 |
+| White on `palm` | 5.99 | 4.5 |
+| `danger-text` on `danger-bg` / `bg` | 7.15 / 7.65 | 4.5 |
+| `success-text` on `success-bg` | 8.83 | 4.5 |
+| `info-text` on `info-bg` | 8.34 | 4.5 |
+| `field-edge` on `paper` | 3.80 | 3 |
 
 ### 1.3 Type, spacing, shape
 
 | Item | Value |
 | --- | --- |
-| Fonts | Manrope 400-800 for everything. Cormorant Garamond 600, 700 for `h1` only. Self-hosted |
-| `h1` | 24 px below 640 px, 30 px from 640 px. Error page codes are not headings |
-| Card heading | 18 px Manrope bold |
-| Body and input text | 16 px (stops iOS zoom) |
-| Labels, buttons | 14 px bold. Sentence case |
-| Help and error text | 14 px |
-| Spacing steps | 4, 8, 12, 16, 24, 32, 52 px |
-| Page side padding | 12 px below 640 px, 24 px from 640 px |
-| Card padding | 16 px below 640 px, 24 px from 640 px |
-| Radius | Card 20 px. Input and alert 12 px. Button pill |
-| Shadow | Cards use the brand soft shadow |
-| Targets | 44 x 44 px minimum, including show-password and text links that stand alone |
+| Fonts | Belleza 400 for `h1` to `h3` on public, sign-in, customer and error pages. Nunito Sans 400, 600, 700 for everything else, and for all staff text. Self-hosted, including the ₱ sign |
+| `h1` | Sign-in 34 to 48 px, customer home 36 to 60 px, error pages 36 to 56 px, staff 28 px bold |
+| Body and input text | 17 px, line height 1.6 |
+| Labels and buttons | 17 px bold, 16 px in small buttons. Sentence case |
+| Help and error text | 15 px |
+| Radius | Input and alert 18 px. Buttons fully round. Customer card 40 px (32 px on phones). Staff card 18 px |
+| Shadow | None |
+| Targets | Buttons 56 px high, inputs 54 px, small buttons 46 px, everything else at least 44 x 44 px |
 | Focus | `:focus-visible`: 3 px solid outline, 3 px offset. Never removed |
-| Motion | 200 ms page fade, opacity only. Off when the user prefers reduced motion |
+| Motion | See 1.4 |
+
+### 1.4 Movement
+
+| Where | What |
+| --- | --- |
+| Sign-in photo | Slow zoom, soft lamp glow and light steam. Steam is optional: if WebGL is missing, show the photo alone |
+| Buttons | Colour change, and a ripple where pressed |
+| Staff and error pages | None beyond button feedback |
+
+With `prefers-reduced-motion`, show everything still. Stop loops when the tab is hidden or the photo is off screen. The sign-in photo loops for longer than 5 seconds, so it needs a "Pause movement" button (P), which the preview shows only on the homepage.
 
 ## 2. Shared parts
 
 | Part | Spec |
 | --- | --- |
 | Skip link | "Skip to main content", first focusable item, visible on focus. Target is `<main>` |
-| Primary button | `palm`, white text, full width inside form cards, 44 px high |
-| Secondary button | `paper`, `border` hairline, `cacao` text |
+| Primary button | `palm`, white text, full width inside forms, 56 px high |
+| Secondary button | No fill, `field-edge` hairline, `ink` text |
 | Text link | `cacao`, underlined |
-| Field | Label above. Optional help below the label. Input 44 px, `field-edge` border. Error below, `danger-text`, with a "!" icon |
-| Password field | Input with a show/hide eye button inside at the right. Accessible name "Show password" (P) or "Show confirm password" (P); `aria-pressed` true when text is visible. `type="button"` |
+| Field | Label above. Optional help below the label. Input 54 px, `field-edge` border. Error below, `danger-text`, with a "!" icon |
+| Password field | Input with a "Show" / "Hide" text button inside at the right. Accessible name "Show password" (P) or "Show confirm password" (P); `aria-pressed` true when text is visible. `type="button"` |
 | Form alert | Box above the first field, tone by meaning, icon plus text. Errors `role="alert"`; notices `role="status"`. `tabindex="-1"` so it can take focus |
 | Pending button | Text changes (for example "Signing in..."), `aria-disabled="true"`, full opacity. Further presses do nothing. Fields stay readable |
 | Toast | Existing pattern: top centre, 6 s, pauses on hover and focus, close button, announced politely |
 | Loading pill | "Loading" with a thin bar at the top, shown after 300 ms |
-| Empty state | Dashed border card, round leaf icon (decorative), title, one sentence |
+| Empty state | Plain `paper` card (white for staff), title, one sentence. No icon |
 
 ### 2.1 Forms: rules for every form
 
@@ -137,14 +130,17 @@ Used by sign-up, check your email, link result, sign in, forgot password, reset 
 
 | Width | Layout |
 | --- | --- |
-| Below 1024 px | One column on `bg`: logo, business name, form card (max 28rem, centred) |
-| 1024 px and up | Two columns. Left: full-height `sand` panel with "Tropical wellness sanctuary" and "Your calm place, before you arrive." (not headings). Right: logo, business name, form card (max 28rem), centred |
+| Below 1024 px | Photo 210 px high at the top with a large curve at its lower right corner, then business name and form (max 27rem) on `bg` |
+| 1024 px and up | Two columns, about 48/52. Left: the photo at full height, staying in place, with the same curve. Right: business name and form (max 27rem), centred |
 
 | Item | Spec |
 | --- | --- |
-| Logo | The JPG as supplied, not cropped or recoloured, on a `paper` or white plate. 160 x 160 px below 640 px, 200 x 200 px above. `alt=""` because the name follows as text. Not a link |
-| Business name | Text, 14 px bold, centred, under the logo |
-| Photo | None. The old towel photo is not cleared for publishing (assets README) |
+| Logo | [casa-paraiso-logo-outline.webp](logo/casa-paraiso-logo-outline.webp): the same logo with a white line around every letter and leaf. Over the photo, top left, 204 x 70 px, or 126 x 44 px below 768 px. The user asked for this on 2026-12-22. It replaces the white plate |
+| Logo link | None while the homepage is not built. Later it goes to the homepage. Until then `alt=""`, because the name follows as text |
+| Business name | Text, 15 px bold, `muted`, above the heading |
+| Photo | `treatment-room-amber-light` from the [handover photos](../handover/06-assets/README.md), decorative. **Needs the spa's permission before launch** |
+| Help | Under each form (P): "Need help?" with "Message us" (Messenger) and 0960 6788 539 |
+| Slogans | "Tropical wellness sanctuary" and "Your calm place, before you arrive." are no longer used |
 | Footer | None. No links to unbuilt pages |
 
 ### 3.2 Signed-in shell
@@ -153,23 +149,15 @@ Used by the four home pages, and by 403 and 404 for signed-in people.
 
 | Area | Below 768 px | 768 px and up |
 | --- | --- | --- |
-| Top bar (sticky, 64 px, solid `paper`) | Menu button, business name (may wrap to 2 lines, 14 px bold) | Menu button, business name, then at the right: person's name, role label, "Sign out" button |
-| Identity strip (under the top bar, not sticky) | Name (bold) and role label at left, "Sign out" secondary button at right | Not shown |
+| Top bar (`paper`, white for staff, hairline below for staff) | Three rows: business name; name and role with "Sign out" at the right; the menu link | One row: business name, menu link, then at the right name, role label and "Sign out" |
 
-- The top bar has no logo image: the square file cannot fit 64 px without cropping or going below the 120 px minimum.
+- The bar scrolls away with the page. It is not sticky.
+- No logo image in the bar.
 - No bell, avatar menu, account menu or customer bottom dock yet. Their pages do not exist.
-- The bar does not hide on scroll in this feature.
 - A long name shows on one line with an ellipsis; the full name stays in the accessible text.
 - Name, role label and "Sign out" are always visible without opening anything (AC-40).
 
-**Drawer** (all widths, existing pattern)
-
-| Item | Spec |
-| --- | --- |
-| Menu button | 44 px, accessible name "Open menu" (P), `aria-expanded` |
-| Panel | Left, width min(18rem, 86%), `palm-dark`. A dialog named "Menu" (P), with a close button "Close menu" (P) |
-| Links | One, in `<nav aria-label="Main">`: "My appointments" for customers, "Today" for everyone else. `aria-current="page"`, `drawer-active` background, 3 px `brass-light` bar |
-| Keyboard | Focus goes to the current link and stays inside. Escape, backdrop, close button or choosing a link closes it. Focus returns to the menu button |
+**Menu.** Visible links in `<nav aria-label="Main">`, no drawer. One link now: "My appointments" for customers, "Today" for everyone else, with `aria-current="page"` and a `palm-tint` background. Choose a pattern for longer menus when the next pages are designed.
 
 **Role labels**
 
@@ -315,8 +303,8 @@ A link with missing or broken parts shows "Link not valid" at once.
 
 ### 5.4 Sign in
 
-**Small label:** "Your calm doorway"
 **Heading:** "Welcome to Casa Paraiso"
+**Line under it:** "Your calm doorway"
 
 | # | Label | Type | `autocomplete` | Other |
 | --- | --- | --- | --- | --- |
@@ -391,7 +379,7 @@ Both have show/hide. Primary "Save password" (P), pending "Saving..." (P). No CA
 
 ### 5.7 Home pages
 
-Signed-in shell. Each has a page header band (small label, serif `h1`, one line of subtitle, no action button) and one empty state card. No counts, charts, tables, sample names or buttons for unbuilt features.
+Signed-in shell. Each has an `h1`, one line under it, and one empty state card. The line joins the label and subtitle below, for example "{date}. You are signed in." Customer pages use Belleza; staff pages use Nunito Sans. No counts, charts, tables, sample names or buttons for unbuilt features.
 
 | Page (browser title) | Roles | Small label | `h1` | Subtitle |
 | --- | --- | --- | --- | --- |
@@ -419,7 +407,7 @@ Do not say "No appointments today". The app cannot know that yet.
 
 ### 5.8 Error pages
 
-One centred card (max 28rem): status number (decorative, `muted`), `h1` with the exact text, one line of help, actions, then "Reference code: {code}" (P) in selectable text. No technical details.
+No card. A centred column (max 36rem), left aligned: "Error {number}" (`muted`), `h1` with the exact text, one line of help, actions, then "Reference code: {code}" (P) in selectable text. No technical details.
 
 | Status | `h1` (exact) | Help line (P) | Primary action | Secondary |
 | --- | --- | --- | --- | --- |
@@ -455,7 +443,7 @@ Sign in -> Forgot password -> (email link) -> Reset password -> Role home
 | --- | --- |
 | Sign out button | Button shows "Signing out..." (P). Clear the session in this browser even if the network fails. Go to Sign in. Back or a typed home address shows 401 (AC-23) |
 | Sign out in one tab | Other tabs go to Sign in at once, or at the latest on their next action (AC-36) |
-| 120 minutes idle | All tabs go to Sign in with the inactivity notice. No warning beforehand (AC-33, A2). An open drawer closes |
+| 120 minutes idle | All tabs go to Sign in with the inactivity notice. No warning beforehand (AC-33, A2). |
 | Activity | Click, key, touch, scroll or page change in any tab restarts the count (AC-34, AC-35) |
 | Reopened after over 120 minutes | Sign in with the inactivity notice; no home content first (AC-37) |
 | Account switched off | Next page change, reload or request: signed out, Sign in with the inactive notice (AC-38) |
@@ -469,7 +457,7 @@ Sign in -> Forgot password -> (email link) -> Reset password -> Role home
 | Check | Requirement |
 | --- | --- |
 | Width | No sideways scrolling at 360 px; layout must not break at 320 px or at 200% zoom |
-| Keyboard | Every action reachable with Tab, Shift+Tab, Enter, Space and Escape. No trap except the open drawer |
+| Keyboard | Every action reachable with Tab, Shift+Tab, Enter, Space and Escape. No trap |
 | Labels | Every input has a visible `<label>`. Icon buttons have accessible names |
 | Structure | One `h1` per screen. `<header>`, `<nav>`, `<main>` landmarks. `lang="en"` |
 | Colour | Meaning is always in text or icon plus text |

@@ -15,6 +15,18 @@
 
 The poster prints "price starts at" above the gel polish price only.
 
+## Foot spa, manicure and pedicure
+
+The user confirmed on 2026-12-22 that the spa offers all three. The prices are from the [April 2026 poster](../design/photos/facebook/foot-spa-prices-122159133158977334.jpg).
+
+| Item | Price | Duration |
+| --- | --- | --- |
+| Foot spa | ₱399.00 | Not known |
+| Manicure | ₱189.00 | Not known |
+| Pedicure | ₱189.00 | 30 minutes, from the [old live site](../handover/01-business/services-and-prices.md) |
+
+Nail staff do all three, so they are nail services and every rule below covers them. **Assumption:** that includes no commission, although one past pedicure earned 20%. They load switched off until each has a confirmed duration.
+
 ## Rules
 
 | Topic | Rule |
@@ -31,11 +43,10 @@ All other booking and payment rules are the same as for massages: [booking](../h
 
 ## Open questions
 
-- How long does each item take?
+- How long does each item take? The pedicure's 30 minutes needs confirming.
 - Do member discounts and rewards apply to nail services?
 - Does a removal booked as an add-on make the visit longer, and by how much?
 
 ## Not included
 
-- Pedicure. It is not on the poster and stays switched off.
 - A price list for nail art. Staff type the final price.

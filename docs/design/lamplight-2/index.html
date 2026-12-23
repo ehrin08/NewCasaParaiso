@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casa Paraiso Body and Wellness Spa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#110F0E; --s1:#1D1A18; --s2:#2C2724; --text:#F7F3EF; --muted:#B9AFA8; --edge:#8C8078; --line:#38322E;
+  --amber:#FFB257; --amber-up:#FFC680; --ink:#1A1206; --link:#FFB257; --leaf:#93D3A2;
+  --bad-bg:#4E1C18; --bad:#FFD5CC; --bad-edge:#FF9C88; --good-bg:#1F3A28; --good:#D5F2DC; --info-bg:#22333F; --info:#D6EAF6;
+  --ease:cubic-bezier(.16,1,.3,1);
+  color-scheme:dark; caret-color:var(--amber); accent-color:var(--amber);
+}
+.staff{
+  --bg:#F4F4F3; --s1:#FFFFFF; --s2:#E9E8E6; --text:#1B1817; --muted:#5E5753; --edge:#857B75; --line:#DAD7D4; --link:#844700;
+  color-scheme:light; background:var(--bg); color:var(--text);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scrollbar-color:var(--edge) var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 1rem/1.5 "Hanken Grotesk",sans-serif;padding-bottom:56px;overflow-wrap:break-word}
+::selection{background:var(--amber);color:var(--ink)}
+h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1.08;margin:0;text-wrap:balance}
+h1:focus,[tabindex="-1"]:focus{outline:none}
+p{margin:0;text-wrap:pretty}
+a{color:var(--link);font-weight:600;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}
+[hidden]{display:none!important}
+.skip{position:absolute;left:12px;top:-80px;z-index:60;background:var(--amber);color:var(--ink);padding:12px 16px;border-radius:10px}.skip:focus{top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border:0;border-radius:12px;background:var(--amber);color:var(--ink);font:600 1.0625rem/1.2 "Hanken Grotesk",sans-serif;text-decoration:none;cursor:pointer;transition:background .2s var(--ease),transform .2s var(--ease)}
+.btn:hover{background:var(--amber-up)} .btn:active{transform:scale(.98)}
+.btn[aria-disabled=true]{background:var(--s2);color:var(--text);cursor:default;transform:none}
+.btn.line{background:none;color:var(--text);box-shadow:inset 0 0 0 1px var(--edge)} .btn.line:hover{background:var(--s2)}
+.btn.sm{min-height:44px;padding:0 18px;font-size:1rem}
+.w100{width:100%}
+.wrap{width:100%;max-width:1360px;margin-inline:auto;padding-inline:clamp(16px,4.4vw,64px)}
+.tag{display:block;flex:none;width:156px;height:72px;border-radius:0 0 14px 14px;background:#fff url(../../handover/06-assets/logo/casa_paraiso_logo.jpg) 50% -54px/172px 172px no-repeat}
+
+/* opening: the lamp and tonight's hours */
+.hero{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:calc(100svh - 56px)}
+.lamp{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#110F0E}
+.lamp i{position:absolute;inset:0;background:url(../../handover/06-assets/facebook/treatment-room-amber-light-122176876490977334.jpg) 50% 0/cover}
+.lamp::after{content:"";position:absolute;inset:0;background:linear-gradient(rgb(17 15 14/.62),transparent 120px),linear-gradient(90deg,rgb(17 15 14/.74),rgb(17 15 14/.3) 46%,transparent 62%),linear-gradient(transparent 52%,var(--bg) 97%)}
+@media (prefers-reduced-motion:no-preference){
+  .lamp i{animation:warm 1.8s var(--ease)}
+  @keyframes warm{from{filter:brightness(.28) saturate(.55)}to{filter:none}}
+}
+.top{display:flex;align-items:flex-start;gap:8px}
+.top nav{margin-left:auto;display:flex;align-items:center;gap:clamp(2px,1.6vw,20px);padding-top:14px}
+.top nav a:not(.btn){color:#fff;text-decoration:none;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;text-shadow:0 1px 12px rgb(0 0 0/.75)}
+.top nav a:not(.btn):hover{text-decoration:underline}
+.top nav .btn.line{background:rgb(17 15 14/.8);box-shadow:none;color:#fff}.top nav .btn.line:hover{background:#110F0E}
+.say{margin-block:auto;padding-block:40px 36px}
+.say h1{font-size:clamp(2.5rem,5.2vw,4.75rem);font-weight:600;letter-spacing:-.038em;line-height:1.02}
+.say h1 span{display:block}
+.say p{font-size:1.1875rem;margin-top:18px;max-width:27em}
+
+.plan{background:var(--s1);border-radius:16px;padding:22px 24px 24px;margin-bottom:28px}
+.plan-top{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap}
+.plan h2{font-size:1.375rem;letter-spacing:-.02em}
+.open{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.open::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted)}.open.on::before{background:var(--leaf)}
+.picks{border:0;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;min-width:0}
+.picks label{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:12px 14px;border-radius:12px;background:var(--s2);cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.picks label:hover{background:#3A3430}
+.picks input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.picks b{grid-column:1/-1;font-weight:600;font-size:1.0625rem;letter-spacing:-.01em}
+.picks span{font-size:.9375rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.picks label:has(:checked){background:var(--text);color:#1B1817}.picks label:has(:checked) span{color:#514945}
+.picks label:has(:focus-visible){outline:3px solid var(--amber);outline-offset:3px}
+
+.track{container-type:inline-size;position:relative;margin-top:14px;padding:26px 0 26px}
+.track .base{position:absolute;inset:26px 0;border-radius:12px;background:var(--s2);overflow:hidden}
+.track .gone{position:absolute;inset:0 auto 0 0;background:var(--bg)}
+.track .now{position:absolute;top:0;bottom:26px;width:2px;background:var(--leaf);z-index:2;pointer-events:none}
+.track .now span{position:absolute;top:-2px;left:8px;white-space:nowrap;font-size:.875rem;font-weight:600;color:var(--leaf)}
+.track .now.flip span{left:auto;right:8px}
+.track ol{list-style:none;margin:0;padding:0}
+.track li{position:absolute;bottom:0;transform:translateX(-50%);font-size:.875rem;color:var(--muted);white-space:nowrap}
+.track li:first-child{transform:none}.track li:last-child{transform:translateX(-100%)}
+.track input{-webkit-appearance:none;appearance:none;display:block;position:relative;z-index:1;width:100%;height:52px;margin:0;background:none;cursor:pointer;border-radius:12px}
+.track input::-webkit-slider-runnable-track{height:52px;background:none}
+.track input::-webkit-slider-thumb{-webkit-appearance:none;width:calc(var(--d)*100cqw);height:52px;border-radius:12px;background:var(--amber);cursor:grab;transition:width .4s var(--ease)}
+.track input:active::-webkit-slider-thumb{cursor:grabbing;background:var(--amber-up)}
+.track input::-moz-range-track{height:52px;background:none}
+.track input::-moz-range-thumb{width:calc(var(--d)*100cqw);height:52px;border:0;border-radius:12px;background:var(--amber);cursor:grab}
+.pick-end{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;margin-top:14px;flex-wrap:wrap}
+.when{font-size:1.375rem;font-weight:600;letter-spacing:-.02em;line-height:1.25;font-variant-numeric:tabular-nums}
+.hint{color:var(--muted);font-size:.9375rem;margin-top:2px}
+
+/* treatments */
+.menu-sec{padding-block:clamp(56px,8vw,112px) clamp(64px,9vw,128px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(28px,5vw,80px)}
+.menu-sec h2,.find h2{font-size:clamp(2rem,4vw,3.25rem)}
+.menu-side{position:sticky;top:32px;align-self:start}
+.menu-side p{color:var(--muted);font-size:1.0625rem;margin-top:14px}
+.menu-side div{margin-top:28px;aspect-ratio:4/3;border-radius:16px;background:url(../../handover/06-assets/facebook/cupping-hot-stones-closeup-122113666388977334.jpg) 50% 0/cover}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 28px;padding:24px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row h3{font-size:1.5rem;letter-spacing:-.025em}
+.row p{color:var(--muted);margin-top:6px;max-width:44ch}
+.row .cost{text-align:right;font-variant-numeric:tabular-nums}
+.row .cost b{display:block;font-size:1.375rem;font-weight:600;letter-spacing:-.02em}
+.row .cost span{color:var(--muted);font-size:.9375rem}
+
+/* visit */
+.find{background:var(--s1)}
+.find-photo{height:clamp(260px,46vw,620px);background:url(../../handover/06-assets/facebook/lobby-cover-wide-122113320698977334.jpg) 50% 45%/cover}
+.find-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px clamp(28px,6vw,96px);padding-block:clamp(40px,6vw,80px)}
+.find-body p{font-size:1.125rem;margin-top:16px;max-width:34em}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.facts{margin:0;display:grid;gap:18px;align-content:start}
+.facts dt{color:var(--muted);font-size:.9375rem}.facts dd{margin:2px 0 0;font-size:1.1875rem;font-weight:600}
+.facts dd a{color:var(--text);display:inline-flex;min-height:44px;align-items:center;margin-right:20px;text-decoration-color:var(--edge)}
+footer{padding-block:28px 36px;color:var(--muted);font-size:.9375rem;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between}
+footer a{min-height:44px;display:inline-flex;align-items:center;margin-right:20px}
+.stick{position:fixed;z-index:30;inset:auto 0 56px 0;padding:10px 16px;background:var(--s1);display:none}
+
+/* sign-in pages */
+.auth{min-height:calc(100svh - 56px);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.auth-photo{position:sticky;top:0;height:calc(100svh - 56px);background:url(../../handover/06-assets/facebook/treatment-room-amber-light-122176876490977334.jpg) 62% 0/cover}
+.auth-photo .tag{margin-left:clamp(16px,4.4vw,64px)}
+.auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 20px}
+.box{width:100%;max-width:26rem}
+.biz{font-weight:600;font-size:.9375rem}
+.box>.biz{color:var(--muted);margin-bottom:28px}
+.box h1{font-size:clamp(1.875rem,3.4vw,2.5rem)}
+.lead{margin-top:10px;color:var(--muted);font-size:1.0625rem}
+form,.stack{display:grid;gap:18px;margin-top:28px}
+.f label{display:block;font-weight:600;margin-bottom:6px}
+.help{color:var(--muted);font-size:.9375rem;margin:-4px 0 6px}
+.in{position:relative}
+.f input{width:100%;height:52px;border:1px solid var(--edge);border-radius:12px;background:var(--s1);color:var(--text);font:400 1rem "Hanken Grotesk",sans-serif;padding:0 16px;transition:border-color .2s var(--ease)}
+.f input:hover{border-color:var(--text)}.f input[aria-invalid=true]{border:2px solid var(--bad-edge)}
+.pw input{padding-right:84px}
+.pw button{position:absolute;right:4px;top:4px;height:44px;min-width:64px;border:0;background:none;color:var(--link);font:600 1rem "Hanken Grotesk",sans-serif;cursor:pointer}
+.err{color:var(--bad);font-size:.9375rem;margin-top:6px}
+.right{text-align:right;margin-top:-10px}
+.right a,.alone a{display:inline-flex;align-items:center;min-height:44px}
+.alone{margin-top:14px}
+.cap{min-height:65px;border:1px dashed var(--edge);border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:.9375rem;text-align:center;padding:8px}
+.note{border-radius:12px;padding:14px 16px;margin-top:20px}
+.note.bad{background:var(--bad-bg);color:var(--bad)}.note.good{background:var(--good-bg);color:var(--good)}.note.info{background:var(--info-bg);color:var(--info)}
+.wait,.aid{color:var(--muted);font-size:.9375rem}
+.aid{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.aid a{color:var(--text);display:inline-flex;min-height:44px;align-items:center;margin-right:18px}
+
+/* signed in */
+.app{min-height:calc(100svh - 56px)}
+.bar{background:var(--s1);display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap;padding:10px clamp(16px,2.4vw,32px);min-height:64px;border-bottom:1px solid var(--line)}
+.bar nav a{color:var(--text);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:var(--s2)}
+.who{margin-left:auto;display:flex;align-items:center;gap:16px;min-width:0}
+.who div{text-align:right;line-height:1.25;min-width:0;max-width:16rem}
+.who b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who span{color:var(--muted);font-size:.9375rem}
+.page{padding-block:clamp(28px,4vw,56px)}
+.page h1{font-size:clamp(1.75rem,3.4vw,2.75rem)}
+.staff .page h1{font-size:clamp(1.5rem,2.2vw,1.875rem)}.staff .page{padding-block:28px}
+.nil{margin-top:28px;background:var(--s1);border-radius:16px;padding:clamp(24px,4vw,48px)}
+.nil h2{font-size:1.375rem;letter-spacing:-.02em}.nil p{margin-top:8px;color:var(--muted);font-size:1.0625rem}.nil .btn{margin-top:22px}
+.staff .nil{border-radius:12px;padding:24px}.staff .nil h2{font-size:1.125rem}
+.oops{max-width:34rem;margin:0 auto;padding:clamp(48px,12vh,140px) 20px 48px}
+.oops .num{font-weight:600;color:var(--muted);font-size:1.0625rem;margin-bottom:12px}
+.oops h1{font-size:clamp(2rem,5vw,3rem)}
+.oops .ref{color:var(--muted);font-size:.9375rem;margin-top:28px;user-select:all}
+
+/* preview control, not part of the design */
+.pv{position:fixed;z-index:40;inset:auto 0 0 0;min-height:56px;background:#DADDE0;color:#16181A;display:flex;align-items:center;gap:10px;padding:6px 16px;font-size:.9375rem;color-scheme:light}
+.pv select{height:44px;min-width:0;flex:0 1 19rem;font:600 1rem "Hanken Grotesk",sans-serif;border:1px solid #5F656A;border-radius:8px;background:#fff;color:#16181A;padding:0 8px}
+.pv #clock{flex:0 1 11rem}.pv span{margin-left:auto}.pv :focus-visible{outline-color:#16181A}
+
+@media (max-width:1023px){
+  .picks{grid-template-columns:1fr;gap:6px}
+  .picks label{grid-template-columns:1fr auto auto;align-items:center;gap:0 14px;min-height:48px;padding:8px 14px}
+  .picks b{grid-column:auto}
+  .menu-sec{grid-template-columns:1fr}.menu-side{position:static}.menu-side div{display:none}
+  .auth{grid-template-columns:1fr}.auth-photo{position:relative;height:190px;background-position:60% 0}.auth-main{justify-content:flex-start;padding:28px 20px 48px}
+}
+@media (max-width:767px){
+  .tag{width:118px;height:58px;background-size:130px 130px;background-position:50% -38px}
+  .top nav{padding-top:8px;gap:0}.top nav a:not(.btn){padding:0 8px;font-size:.9375rem}.top nav .btn{padding:0 12px;font-size:.9375rem;margin-left:4px}
+  .lamp{bottom:auto;height:430px}.lamp i{background-position:58% 0}
+  .lamp::after{background:linear-gradient(rgb(17 15 14/.62),transparent 120px),linear-gradient(rgb(17 15 14/.1) 20%,rgb(17 15 14/.62) 58%,var(--bg) 98%)}
+  .say{margin:0;padding-block:150px 22px}.say p{font-size:1.0625rem;margin-top:12px}
+  .plan-wrap{padding-inline:0}.plan{border-radius:16px 16px 0 0;margin:0;padding:20px 16px 28px}
+  .pick-end .btn{width:100%}
+  .row{grid-template-columns:minmax(0,1fr) auto;padding:20px 0}.row .btn{grid-column:1/-1;margin-top:12px}
+  .find-body{grid-template-columns:1fr}.acts .btn{flex:1 1 auto}
+  .stick.show{display:block}
+  .bar>.biz{width:100%}.bar nav{order:3;width:100%}.bar nav a{width:max-content}.who{margin:0;width:100%;justify-content:space-between}.who div{text-align:left}
+  .pv span,.pv label{display:none}.pv select{flex:1 1 60%}.pv #clock{flex:1 1 40%}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to main content</a>
+<div id="app"></div>
+<div class="pv" role="region" aria-label="Preview controls"><label for="go">Screen</label><select id="go" aria-label="Screen"></select><select id="clock" aria-label="Pretend time"><option value="">Real time</option><option value="-120">11:00 AM</option><option value="260">5:20 PM</option><option value="500">9:20 PM</option><option value="585">10:45 PM</option></select><span>Design preview. Nothing is sent or saved.</span></div>
+
+<script>
+const BIZ='Casa Paraiso Body and Wellness Spa', app=document.getElementById('app'), go=document.getElementById('go'), clock=document.getElementById('clock');
+const MSG='https://m.me/61579320037378', FB='https://www.facebook.com/61579320037378', MAP='https://www.google.com/maps/search/?api=1&query=Casa+Paraiso+Body+%26+Wellness+Spa%2C+Cuta+East%2C+Santa+Teresita%2C+Batangas';
+const ext='target="_blank" rel="noopener"';
+let memEmail='', notice=null, timer, watch, booking=null;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(new Date());
+
+/* Minutes are counted from 1:00 PM. The spa closes at 600 (11:00 PM). */
+const CLOSE=600, LEAD=30;
+const TR=[['Back Massage',30,'299','A focused massage for the back, shoulders and neck.'],['Gaia Touch',60,'499','Full body massage with Swedish, Shiatsu and traditional Hilot.'],['Tethys Flow',60,'649','Full body massage with Ventosa and Hot Compress.'],['Hestia Warmth',90,'749','Full body massage with Ventosa, Hot Compress and Hot Stone.'],['Aurora Breeze',120,'849','Full body massage with Ventosa, Hot Compress, Hot Stone and the VIP Room.']];
+const plan={i:1,start:360};
+const fmt=m=>{const t=m+780,h=Math.floor(t/60);return `${(h+11)%12+1}:${String(t%60).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+function nowMin(){ if(clock.value!=='')return +clock.value; const p=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila',hourCycle:'h23'}).format(new Date()).split(':'); return p[0]*60+ +p[1]-780; }
+function limits(d){const n=nowMin(),first=n+LEAD<=0?0:Math.ceil((n+LEAD)/30)*30,last=CLOSE-d;return first>last?{day:'Tomorrow',first:0,last}:{day:'Today',first,last};}
+
+const field=(id,label,type,ac,help,val='')=>`<div class="f ${type==='password'?'pw':''}"><label for="${id}">${label}</label>${help?`<p class="help" id="${id}-h">${help}</p>`:''}<div class="in"><input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" ${id==='phone'?'':'aria-required="true"'} ${type==='email'?'autocapitalize="none" spellcheck="false"':''} value="${esc(val)}" ${help?`aria-describedby="${id}-h"`:''}>${type==='password'?`<button type="button" data-show="${id}" aria-pressed="false" aria-label="Show ${id==='confirm'?'confirm ':''}password">Show</button>`:''}</div><p class="err" id="${id}-e" hidden></p></div>`;
+const cap='<div class="cap" role="group" aria-label="Security check">Security check appears here</div>';
+const note=(k,t)=>`<div class="note ${k}" role="${k==='bad'?'alert':'status'}" tabindex="-1">${t}</div>`;
+const BADLINK='This link is no longer valid. Request a new one.';
+const tag=`<a class="tag" href="#home" aria-label="${BIZ}, homepage"></a>`;
+const aid=`<p class="aid">Need help? <br><a href="${MSG}" ${ext}>Message us</a><a href="tel:+639606788539">0960 6788 539</a></p>`;
+
+const auth=html=>`<div class="auth"><header class="auth-photo">${tag}</header><main id="main" class="auth-main"><div class="box"><p class="biz">${BIZ}</p>${html}${aid}</div></main></div>`;
+const inside=(cls,name,role,link,html)=>`<div class="app ${cls}"><header class="bar"><span class="biz">${BIZ}</span><nav aria-label="Main"><a href="${location.hash}" aria-current="page">${link}</a></nav><div class="who"><div><b>${name}</b><span>${role}</span></div><button class="btn line sm" data-to="signin">Sign out</button></div></header><main id="main">${html}</main></div>`;
+const homePage=(h,line,p,act='')=>`<div class="wrap page"><h1 tabindex="-1">${h}</h1><p class="lead">${line}</p><section class="nil"><h2>Nothing to show yet</h2><p>${p}</p>${act}</section></div>`;
+const staffText='This page does not show any information yet.';
+const code=()=>'B-'+Math.random().toString(36).slice(2,8).toUpperCase();
+const oops=(n,h,help,acts)=>`<div class="oops"><p class="num">Error ${n}</p><h1 tabindex="-1">${h}</h1><p class="lead">${help}</p><div class="acts">${acts}</div>${aid}<p class="ref">Reference code: ${code()}</p></div>`;
+const a1=(to,t)=>`<a class="btn" href="#${to}">${t}</a>`, a2=(to,t)=>`<a class="btn line" href="#${to}">${t}</a>`;
+const plain=h=>`<header class="wrap top">${tag}</header><main id="main">${h}</main>`;
+const forBooking=()=>booking?`<h1 tabindex="-1">Sign in to book ${booking.name}</h1><p class="lead">${booking.when}<br>₱${booking.price}.00, paid at the spa</p>`:`<h1 tabindex="-1">Welcome to Casa Paraiso</h1><p class="lead">Your calm doorway</p>`;
+
+const S={
+home:['Public homepage (draft)','Home',()=>`<main id="main"><section class="hero"><div class="lamp" aria-hidden="true"><i></i></div><header class="wrap top">${tag}<nav aria-label="Main"><a href="#treatments" data-scroll="treatments">Treatments</a><a href="#visit" data-scroll="visit">Visit</a><a class="btn line sm" href="#signin" data-plain>Sign in</a></nav></header>
+<div class="wrap say"><h1 tabindex="-1"><span>Reserve your spot.</span><span>You deserve this.</span></h1><p>A calm space to slow down, unwind, and feel cared for.</p></div>
+<div class="wrap plan-wrap"><section class="plan" id="plan" aria-labelledby="plan-h"><div class="plan-top"><h2 id="plan-h">When would you like to come?</h2><span class="open" id="open"></span></div>
+<fieldset class="picks" aria-label="Treatment">${TR.map((t,i)=>`<label><input type="radio" name="pick" value="${i}"><b>${t[0]}</b><span>${t[1]} min</span><span>₱${t[2]}.00</span></label>`).join('')}</fieldset>
+<div class="track"><div class="base"><div class="gone" id="gone"></div></div><div class="now" id="now" hidden><span>Now</span></div><input type="range" id="slide" min="0" step="30" aria-label="Start time"><ol aria-hidden="true">${[0,120,240,360,480,600].map(m=>`<li style="left:${m/6}%">${fmt(m).replace(':00','')}</li>`).join('')}</ol></div>
+<div class="pick-end"><div><p class="when" id="when" aria-live="polite"></p><p class="hint" id="hint"></p></div><a class="btn" href="#signin" data-book id="book"></a></div></section></div></section>
+<section class="wrap menu-sec" id="treatments"><div class="menu-side"><h2>Treatments</h2><p>Every treatment finishes by 11:00 PM, so longer ones have an earlier last start.</p><div role="img" aria-label="Casa Paraiso hot stones and cupping glasses on a pink towel"></div></div><div>${TR.map((t,i)=>`<article class="row"><div><h3>${t[0]}</h3><p>${t[3]}</p></div><div class="cost"><b>₱${t[2]}.00</b><span>${t[1]} min</span><br><span>Last start ${fmt(CLOSE-t[1])}</span></div><button class="btn line sm" data-choose="${i}" aria-label="Choose ${t[0]}">Choose</button></article>`).join('')}</div></section>
+<section class="find" id="visit"><div class="find-photo" role="img" aria-label="The Casa Paraiso reception and lounge, with sofas and woven lamps"></div><div class="wrap find-body"><div><h2>Find us in Cuta East</h2><p>Barangay Cuta East, Santa Teresita, Batangas. In front of Alfamart and PLDT, in the same building as BDO Network Bank.</p><div class="acts"><a class="btn" href="${MSG}" ${ext}>Message us</a><a class="btn line" href="${MAP}" ${ext}>Get directions</a></div></div><dl class="facts"><div><dt>Open every day</dt><dd>1:00 PM to 11:00 PM</dd></div><div><dt>Call or text</dt><dd><a href="tel:+639606788539">0960 6788 539</a><a href="tel:+639917097308">0991 709 7308</a></dd></div></dl></div></section></main>
+<footer class="wrap"><span>© ${today.slice(-4)} ${BIZ}. All rights reserved.</span><span><a href="mailto:casaparaisomassage@gmail.com">Email</a><a href="${FB}" ${ext}>Facebook</a></span></footer>
+<div class="stick" id="stick"><a class="btn w100" href="#signin" data-book></a></div>`],
+signin:['Sign in','Sign in',()=>auth(`${forBooking()}<div id="alert"></div><form novalidate data-f="signin">${field('email','Email','email','username','',memEmail)}${field('password','Password','password','current-password')}<div class="right"><a href="#forgot">Forgot password?</a></div>${cap}<button class="btn w100">Sign in</button></form><p class="alone">New here? <a href="#signup">Create an account</a></p>`)],
+signup:['Sign up','Sign up',()=>auth(`<h1 tabindex="-1">Create your spa account</h1><p class="lead">Register as a customer of Casa Paraiso.</p><div id="alert"></div><form novalidate data-f="signup">${field('name','Name','text','name')}${field('email','Email','email','email')}${field('phone','Phone (optional)','tel','tel')}${field('newpass','Password','password','new-password','At least 8 characters.')}${field('confirm','Confirm password','password','new-password')}${cap}<button class="btn w100">Create account</button></form><p class="alone">Already have an account? <a href="#signin">Sign in</a></p>`)],
+check:['Check your email','Check your email',()=>auth(`<h1 tabindex="-1">Check your email</h1><p class="lead">${memEmail?`If your account needs to be verified, we sent a link to ${esc(memEmail)}. Open it within 60 minutes.`:'Enter your email to send the verification link again.'}</p><div id="alert"></div><form novalidate data-f="resend">${memEmail?'':field('email','Email','email','email')}${cap}<button class="btn w100">Send it again</button></form><p class="alone">No email? Check your spam folder, or try <a href="#forgot">Forgot password</a>.</p><p class="alone"><a href="#signin">Back to sign in</a></p>`)],
+confirm:['Confirm your email','Confirm your email',()=>auth(`<h1 tabindex="-1">Confirm your email</h1><p class="lead">Enter the email and password you signed up with.</p><div id="alert"></div><form novalidate data-f="signin">${field('email','Email','email','username','',memEmail)}${field('password','Password','password','current-password')}${cap}<button class="btn w100">Confirm email</button></form><p class="alone">Already verified? <a href="#signin">Sign in.</a></p>`)],
+badlink:['Email link not valid','Link not valid',()=>auth(`<h1 tabindex="-1">Link not valid</h1>${note('bad',BADLINK)}<div id="alert"></div><form novalidate data-f="resend">${field('email','Email','email','email')}${cap}<button class="btn w100">Send it again</button></form><p class="alone"><a href="#signin">Sign in</a></p>`)],
+forgot:['Forgot password','Reset your password',()=>auth(`<h1 tabindex="-1">Reset your password</h1><p class="lead">Enter your email and we will send a secure password reset link.</p><div id="alert"></div><form novalidate data-f="forgot">${field('email','Email','email','email','',memEmail)}${cap}<button class="btn w100">Send reset link</button></form><p class="alone"><a href="#signin">Back to sign in</a></p>`)],
+reset:['Set a new password','Set a new password',()=>auth(`<h1 tabindex="-1">Set a new password</h1><div id="alert"></div><form novalidate data-f="reset">${field('newpass','New password','password','new-password','At least 8 characters.')}${field('confirm','Confirm new password','password','new-password')}<button class="btn w100">Save password</button></form>`)],
+badreset:['Reset link not valid','Link not valid',()=>auth(`<h1 tabindex="-1">Link not valid</h1>${note('bad',BADLINK)}<div class="stack"><a class="btn w100" href="#forgot">Request a new link</a></div><p class="alone"><a href="#signin">Sign in</a></p>`)],
+wrong:['Sign in: wrong details','Sign in',()=>{notice=['bad','The email or password is not correct.'];return S.signin[2]();}],
+idle:['Sign in: signed out after 120 minutes','Sign in',()=>{notice=['info','You were signed out after 120 minutes without activity. Please sign in again.'];return S.signin[2]();}],
+customer:['Home: customer','My appointments',()=>inside('','Sample Customer','Customer','My appointments',homePage('A little time for yourself.','You are signed in.','Appointments are not shown here yet.','<a class="btn" href="#home">See treatments</a>'))],
+admin:['Home: owner and administrator','Admin Today',()=>inside('staff','Sample Admin','Administrator','Today',homePage('Today at Casa Paraiso',today+'. You are signed in.',staffText))],
+reception:['Home: receptionist','Reception Today',()=>inside('staff','Sample Receptionist','Receptionist','Today',homePage('Reception Today',today+'. You are signed in.',staffText))],
+specialist:['Home: spa specialist','Your day',()=>inside('staff','Sample Specialist','Spa specialist','Today',homePage('Your day',today+'. You are signed in.',staffText))],
+e401:['Error 401','Please sign in',()=>plain(oops(401,'Please sign in.','Sign in to open this page.',a1('signin','Sign in')+a2('home','Go to homepage')))],
+e403:['Error 403','No access',()=>inside('','Sample Customer','Customer','My appointments',oops(403,'You do not have access to this page.','Your account cannot open it.',a1('customer','Go to my home page')))],
+e404:['Error 404','Not found',()=>plain(oops(404,'We could not find that page.','Check the address.',a1('home','Go to homepage')+a2('signin','Sign in')))],
+e429:['Error 429','Too many requests',()=>plain(oops(429,'Too many requests were sent.','Wait a little, then try again.',a1('e429','Try again')+a2('home','Go to homepage')))],
+e500:['Error 500','Something went wrong',()=>plain(oops(500,'We could not complete that request.','Try again. If it keeps happening, tell the spa what you were doing.',a1('e500','Try again')+a2('home','Go to homepage')))],
+e503:['Error 503','Not available',()=>plain(oops(503,'This service is not available right now.','Please try again later.',a1('e503','Try again')+a2('home','Go to homepage')))]
+};
+go.innerHTML=Object.entries(S).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+go.onchange=()=>{location.hash=go.value};
+const $=id=>document.getElementById(id);
+
+function drawPlan(){
+  const s=$('slide');if(!s)return;
+  const t=TR[plan.i],d=t[1],L=limits(d),n=nowMin();
+  const at=Math.min(L.last,Math.max(L.first,plan.start));
+  s.max=L.last;s.value=at;s.style.setProperty('--d',d/CLOSE);
+  document.querySelector(`[name=pick][value="${plan.i}"]`).checked=true;
+  const isToday=L.day==='Today',open=n>=0&&n<CLOSE;
+  $('gone').style.width=isToday?L.first/6+'%':0;
+  $('now').hidden=!(open&&isToday);$('now').style.left=n/6+'%';$('now').classList.toggle('flip',n>480);
+  $('open').textContent=open?'Open now until 11:00 PM':n<0?'Opens today at 1:00 PM':'Opens tomorrow at 1:00 PM';$('open').classList.toggle('on',open);
+  const when=`${L.day}, ${fmt(at)} to ${fmt(at+d)}`;
+  $('when').textContent=when;s.setAttribute('aria-valuetext',when);
+  $('hint').textContent=(!isToday&&n<CLOSE?`It is too late for ${t[0]} today. `:'')+'Drag the light to change the time. Open slots are checked after you sign in.';
+  document.querySelectorAll('[data-book]').forEach(b=>b.textContent=`Book ${t[0]}, ₱${t[2]}.00`);
+  plan.now={name:t[0],price:t[2],when};
+}
+clock.onchange=drawPlan;
+clock.value=new URLSearchParams(location.search).get('t')||'';
+
+function render(){
+  let k=location.hash.slice(1)||'home'; if(!S[k]) k=['treatments','visit','main'].includes(k)?'home':'e404';
+  clearInterval(timer); watch?.disconnect(); if(k==='home')booking=null;
+  app.innerHTML=S[k][2](); go.value=k; clock.hidden=k!=='home'; document.title=S[k][1]+' | '+BIZ; scrollTo({top:0,behavior:'instant'});
+  if(notice){const al=$('alert'); if(al) al.innerHTML=note(...notice); notice=null;}
+  if(k==='home'){drawPlan();watch=new IntersectionObserver(([e])=>$('stick').classList.toggle('show',!e.isIntersecting&&e.boundingClientRect.top<0));watch.observe($('book'));}
+}
+addEventListener('hashchange',()=>{render(); (app.querySelector('#alert .note')||app.querySelector('h1'))?.focus({preventScroll:true})});
+$('skip').onclick=e=>{e.preventDefault();const m=$('main');m.tabIndex=-1;m.focus()};
+setInterval(()=>{if(clock.value==='')drawPlan()},60000);
+
+const v=id=>$(id)?.value??'';
+const rules={
+ name:()=>!v('name').trim()?'Enter your name.':v('name').trim().length>255?'Use 255 characters or fewer.':'',
+ email:()=>!v('email').trim()?'Enter your email.':!/^\S+@\S+\.\S+$/.test(v('email').trim())?'Enter a valid email address.':'',
+ phone:()=>v('phone').trim().length>30?'Use 30 characters or fewer.':'',
+ password:()=>!v('password')?'Enter your password.':'',
+ newpass:()=>!v('newpass')?'Enter a password.':v('newpass').length<8?'Use at least 8 characters.':new TextEncoder().encode(v('newpass')).length>72?'This password is too long. Use a shorter one.':'',
+ confirm:()=>!v('confirm')?'Enter the password again.':v('confirm')!==v('newpass')?'The passwords do not match.':''
+};
+function checkField(id){const i=$(id),e=$(id+'-e'),m=rules[id]();e.textContent=m;e.hidden=!m;
+ const d=[$(id+'-h')&&id+'-h',m&&id+'-e'].filter(Boolean).join(' ');d?i.setAttribute('aria-describedby',d):i.removeAttribute('aria-describedby');
+ m?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid');return !m;}
+app.addEventListener('focusout',e=>{if(e.target.matches('.f input')&&e.target.value)checkField(e.target.id)});
+app.addEventListener('input',e=>{
+  if(e.target.matches('[aria-invalid]'))checkField(e.target.id);
+  if(e.target.name==='pick'){plan.i=+e.target.value;drawPlan();}
+  if(e.target.id==='slide'){plan.start=+e.target.value;drawPlan();}
+});
+app.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,b=f.querySelector('.btn');if(b.getAttribute('aria-disabled'))return;
+  const bad=[...f.querySelectorAll('.f input')].filter(i=>!checkField(i.id));if(bad.length){bad[0].focus();return;}
+  if($('email'))memEmail=v('email').trim().toLowerCase();
+  const kind=f.dataset.f,label=b.textContent;b.setAttribute('aria-disabled','true');
+  b.textContent={signin:label==='Sign in'?'Signing in...':'Confirming...',signup:'Creating account...',reset:'Saving...'}[kind]||'Sending...';
+  setTimeout(()=>{ if(!f.isConnected)return;
+    if(kind==='signin'||kind==='reset'){location.hash='customer';return;}
+    if(kind==='signup'){location.hash='check';return;}
+    const al=$('alert');al.innerHTML=note('good',kind==='forgot'?'If an account exists for that email, a password reset link has been sent.':'Verification link sent.');al.firstChild.focus();
+    b.textContent=label;let n=60;const w=document.createElement('p');w.className='wait';b.after(w);const tick=()=>{w.textContent=`You can send again in ${n} seconds.`;if(n--<=0){clearInterval(timer);w.remove();b.removeAttribute('aria-disabled')}};tick();timer=setInterval(tick,1000);
+  },700);
+});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('button,a');if(!t)return;
+  if(t.dataset.show){const i=$(t.dataset.show),on=i.type==='password';i.type=on?'text':'password';t.textContent=on?'Hide':'Show';t.setAttribute('aria-pressed',on);}
+  if(t.dataset.scroll){e.preventDefault();$(t.dataset.scroll).scrollIntoView();}
+  if('book' in t.dataset)booking=plan.now;
+  if('plain' in t.dataset)booking=null;
+  if(t.dataset.choose){plan.i=+t.dataset.choose;drawPlan();$('plan').scrollIntoView({block:'center'});document.querySelector('[name=pick]:checked').focus({preventScroll:true});}
+  if(t.dataset.to){t.textContent='Signing out...';booking=null;location.hash=t.dataset.to;}
+});
+render();
+</script>
+</body>
+</html>

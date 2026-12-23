@@ -23,20 +23,21 @@ The user answered the business questions for the spa. Items marked **Assumption*
 | Payments | One payment with one method per visit. No part payments and no split methods | Confirms [payments](../handover/03-rules/payments-and-pricing.md) and rule P8 |
 | VIP Room | There is one. Overlapping bookings that use it are refused | New. [Booking](../handover/03-rules/booking-and-availability.md) has no limit |
 | AURORA BREEZE | Includes the VIP Room. It always reserves the room, and the ₱200 VIP Room add-on is not offered with it | Answers part of [services and prices](../handover/01-business/services-and-prices.md) |
+| Massage packages | The price includes every listed add-on, not a choice of one. TETHYS FLOW: Ventosa and Hot Compress. HESTIA WARMTH and AURORA BREEZE: Ventosa, Hot Compress and Hot Stone. **Assumption:** an included add-on is not also offered as a paid extra on that package | Answers the rest of [services and prices](../handover/01-business/services-and-prices.md) |
 | Cleaning gap after a visit | A setting that admins and the super admin can change. **Assumption:** it starts at 0 minutes, and a change affects new bookings only | Replaces "no cleaning gap" in [booking](../handover/03-rules/booking-and-availability.md) |
-| Closing time | Never after midnight | Confirms [operating hours](../handover/03-rules/rosters-and-operating-hours.md) |
+| Closing time | 11:00 PM every day. Google Maps and spa posters up to April 2026 show 12:00 AM, which is out of date. Special hours may run later, but never after midnight | Confirms [operating hours](../handover/03-rules/rosters-and-operating-hours.md) |
 | Therapist access to customers | Only customers they have treated or are booked to treat | Replaces "every customer" in [roles and access](../handover/02-product/roles-and-access.md) and [accounts and security](../handover/03-rules/accounts-and-security.md) |
-| Pedicure | Stays switched off, because it is not on the current nail poster. **Assumption** | [seeds](../handover/04-data/seeds/README.md) |
+| Foot spa, manicure and pedicure | All three are offered: foot spa ₱399.00, manicure ₱189.00, pedicure ₱189.00. Nail staff do them, under the nail service rules. **Assumption:** no commission, like the other nail services. See [nail services](../requirements/nail-services.md#foot-spa-manicure-and-pedicure) | Replaces the switched-off Pedicure in [seeds](../handover/04-data/seeds/README.md) |
 | Nail services | New. Booked online, done by separate nail staff, no commission. See [nail services](../requirements/nail-services.md) | Not in the handover |
 
 ### Public details
 
-From the nail poster the user supplied on 2026-12-22. They fill gaps in the [business profile](../handover/01-business/business-profile.md).
+From the nail poster the user supplied and the spa's [Facebook page](https://www.facebook.com/profile.php?id=61579320037378), both on 2026-12-22. The user confirmed that customers should see both phone numbers. They fill gaps in the [business profile](../handover/01-business/business-profile.md).
 
 | Detail | Value |
 | --- | --- |
 | Name | Casa Paraiso Body and Wellness Spa |
-| Phone | 0960 6788 539 |
+| Phones | 0960 6788 539 and 0991 709 7308 |
 | Email | casaparaisomassage@gmail.com |
 
 ## Settled by existing rules
@@ -56,7 +57,8 @@ A starting point for the Tech Lead to confirm before the tables are written in p
 | --- | --- |
 | `services` | Add `category` (`massage` or `nails`), `price_is_from`, `earns_commission` and `includes_vip_room`. `duration_minutes` may be empty only while the service is switched off |
 | `addons` | Add `category`, so massage add-ons are not offered with nails, or nail add-ons with massages. Allow an empty duration under the same rule |
-| `settings` | Add `turnaround_minutes`, default 0 |
+| New link between `services` and `addons` | Lists the add-ons each package includes, so the booking page can show them and not charge for them |
+| `settings` | Add `turnaround_minutes`, default 0. Add `contact_phone_2`, because the handover has one phone field and the spa shows two numbers |
 | `appointments` | Store the end time including the gap, whether the visit uses the VIP Room, and whether it earns commission. Copy all three at booking, so later setting changes do not alter the visit |
 
 | Rule | Change |
@@ -77,8 +79,8 @@ None of these blocks phase 1.
 
 | Question | Needed before |
 | --- | --- |
-| Are Ventosa, Hot Compress and Hot Stone included in TETHYS FLOW, HESTIA WARMTH and AURORA BREEZE, or paid extras? | Phase 4 |
-| How long does each nail service take? | Nail services are switched on |
+| What happens when a customer's free add-on reward is already included in the package they book? | Phase 8 |
+| How long does each nail service, the foot spa and the manicure take? | Each one is switched on |
 | Do member discounts and rewards apply to nail services? | Phase 8 |
 | Who owns `casa-prod`, and which real email sender is used? | Launch |
 | Domain renewal, privacy text and final prices | Launch |
