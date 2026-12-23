@@ -2,7 +2,7 @@
 
 Posters saved from the spa's public [Facebook page](https://www.facebook.com/profile.php?id=61579320037378) on 2026-12-22, at the size Facebook supplied. They add to the [handover photos](../../handover/06-assets/README.md), which already cover the lobby, treatment rooms, equipment and logo.
 
-**Reference only. Do not publish them.** The spa's permission is needed first. The pictures of models, hands and nails inside the posters may be stock photos with their own licence. Prices, hours and promos are as printed on the date shown, so they are not current facts.
+**Permission:** the user confirmed on 2026-12-23 that the spa allows its Facebook photos and posters to be published. **Still check before using a poster on the website:** the pictures of models, hands and nails inside may be stock photos with their own licence, which the spa's permission does not cover. Prices, hours and promos are as printed on the date shown, so they are not current facts.
 
 | File in `facebook/` | Posted | Shows | Useful for |
 | --- | --- | --- | --- |

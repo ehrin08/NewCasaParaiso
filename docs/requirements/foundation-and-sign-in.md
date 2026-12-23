@@ -298,7 +298,9 @@ Secrets go in local files that Git ignores. Never paste them into chat.
 
 The test setup script (AC-55) is a dependency for all role testing, because staff accounts cannot yet be made in the app. (REQ)
 
-## 11. Assumptions to confirm
+## 11. Assumptions
+
+All accepted by the user, again on 2026-12-23.
 
 | # | Assumption |
 | --- | --- |
@@ -325,7 +327,7 @@ The test setup script (AC-55) is a dependency for all role testing, because staf
 | # | Question | Needed before |
 | --- | --- | --- |
 | N1 | Which team email addresses will receive test emails? | QA of manual checks |
-| N2 | Accept assumptions A1 to A7? | QA |
+| N2 | Accept assumptions A1 to A7? **Answered 2026-12-23: yes** | QA |
 | N3 | Security headers: added as AC-59 and AC-60, subject to the user's approval of the plan | Plan approval |
 | N4 | D1 lists stack checks for "the first build feature". Only link and push are covered here (AC-7). Seeds, reset, overlap extension, parallel booking and backup are left to later features. Agreed? The Tech Lead may add the extension check | Booking feature |
 | N5 | The health check needs a public database function that is not in SEC's role table. Tech Lead to add it there in design | Design |

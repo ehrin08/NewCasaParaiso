@@ -2,12 +2,12 @@
 
 - **Status:** Approved by the user on 2026-12-22, including the wording marked (P). **The look changed the same day:** the user approved [Lamplight 4](lamplight-4/README.md), and sections 1 to 3, 5.4, 5.7 and 5.8 now follow it. Fields, messages, validation, states and flows did not change.
 - **Date:** 2026-12-22
-- **Added 2026-12-23:** "Continue with Google", approved by the user (sections 1.5, 2.3, 3.6, 5.9, and lines in 5.1, 5.3, 5.4, 5.6, 6 and 9). Also settles "Pause movement" and steam on the signed-out photo (1.5). Wording newly marked (P) in these additions is proposed, not yet approved.
+- **Added 2026-12-23:** "Continue with Google", approved by the user (sections 1.5, 2.3, 3.6, 5.9, and lines in 5.1, 5.3, 5.4, 5.6, 6 and 9). Also settles "Pause movement" and steam on the signed-out photo (1.5). The user approved the wording marked (P) in these additions the same day.
 - **Requirements:** [foundation-and-sign-in](../requirements/foundation-and-sign-in.md). "AC-n" and "section 7" refer to it.
 - **Sources:** handover [brand](../handover/05-design/brand.md), [components](../handover/05-design/components.md), [page layouts](../handover/05-design/page-layouts.md), [screens](../handover/02-product/screens.md), [voice and copy](../handover/01-business/voice-and-copy.md), [assets](../handover/06-assets/README.md), and [0002](../decisions/0002-pre-build-decisions.md).
 - **Technical design:** [0003](../decisions/0003-foundation-and-sign-in-design.md). It answers section 9.
 - **Look to match:** the [clickable preview](lamplight-4/index.html). It is a drawing, not code to copy: it uses inline scripts and Google Fonts, which our security policy blocks.
-- **(P)** marks wording proposed here. Section 7 wording is used exactly. Other quoted text comes from the handover.
+- **(P)** marks wording first proposed here, since approved. Section 7 wording is used exactly. Other quoted text comes from the handover.
 - `{braces}` marks a value filled in by the app.
 
 ## 1. Design tokens

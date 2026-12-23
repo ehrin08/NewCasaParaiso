@@ -853,7 +853,8 @@ If Google sign-in is offered at launch. Otherwise Google stays off in the `casa-
 - [ ] "Try first" 9 to 12 pass, and 9 is repeated on `casa-prod` before real customers.
 - [ ] A separate Google client for `casa-prod`, with only its callback address. Its secret is only in Supabase.
 - [ ] Google's Audience is published ("In production"). Until then only listed test users can be relied on to get in.
-- [ ] The user has decided how Google is used on shared spa computers, and by the owner and staff. The account chooser asks which account, not for a password.
+- [x] The user has decided how Google is used on shared spa computers, and by the owner and staff: see [Google sign-in, section 8](../requirements/google-sign-in.md#8-questions-answered). The account chooser asks which account, not for a password.
+- [ ] The spa has told its staff both rules, and checked that the owner and staff who use Google have 2-Step Verification on.
 - [ ] Redirect URLs on `casa-prod` hold only the live `/google-callback` address. No `localhost`, no `*`.
 - [ ] The privacy notice covers what Google sends us: name, email and picture address.
 - [ ] The Messenger and Facebook check (item 13) is done on a phone.

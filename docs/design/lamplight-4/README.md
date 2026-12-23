@@ -44,7 +44,7 @@ Steam and changing photos in the opening, headings and cards that come into focu
 
 - **Illustrations:** the massage, hot compress, hot stone and ventosa pictures are generated, not photos of the spa ([assets](../../handover/06-assets/README.md)). Real photos would be better.
 - **Towel photo:** the 30-Minute Back Massage card uses `casa-towel-detail-720.webp`, whose source the handover marks ASK CLIENT.
-- **Facebook photos:** get the spa's permission before publishing.
+- **Facebook photos:** settled. The user confirmed the spa's permission on 2026-12-23. Pictures inside the posters may still be stock photos: see [photos](../photos/README.md).
 - **About:** the company history and team are ASK CLIENT. Until then the short text shows.
 - **VIP Room and AURORA BREEZE** show a treatment room photo. Confirm it is that room, or replace it.
 - **Not designed yet:** busy staff screens such as schedules, payments and reports.

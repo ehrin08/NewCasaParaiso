@@ -102,11 +102,11 @@ For G-9, the unverified sign-up needs an email that `casa-test` can send to, or 
 | U3 | Allowed return addresses in `casa-test`: `http://localhost:5173/google-callback` and `http://localhost:4173/google-callback` | REQ |
 | U4 | Real Google test accounts for the Manual checks, including one whose email has an unverified sign-up (G-9) | REQ, A |
 
-## 8. Open questions
+## 8. Questions answered
 
-None block building. Before Google is turned on, the user decides:
+The user decided both on 2026-12-23. The app enforces neither, so the spa must tell its staff.
 
-| # | Question |
-| --- | --- |
-| Q1 | How is Google used on shared spa computers? For example, only in private windows closed after each use, or not at all |
-| Q2 | May the owner and staff sign in with Google? If yes, must their Google accounts use 2-Step Verification? |
+| # | Question | Answer |
+| --- | --- | --- |
+| Q1 | How is Google used on shared spa computers? | Only in a private window, closed after each use |
+| Q2 | May the owner and staff sign in with Google? | Yes, if their Google account has 2-Step Verification on. The spa checks this |

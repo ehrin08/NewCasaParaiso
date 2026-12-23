@@ -50,7 +50,7 @@ Agents load their skills automatically from the `skills:` list in their agent fi
 | DevOps + Docs | `supabase`, `workers-best-practices`, `verification-before-completion` |
 | PM, as needed | `verification-before-completion`, `obsidian-markdown`, `systematic-debugging` for small fixes, `engineering:deploy-checklist` before launch |
 
-The Supabase, Hono and Workers skills are in `.claude/skills/`. The others are in the user's personal skills folder, so they are missing on other computers.
+The skills the agents use are in `.claude/skills/`. The PM's `obsidian-markdown` and `engineering:deploy-checklist` are not, so they are missing on other computers.
 
 This file, `docs/decisions/` and the brief win over any skill. In particular:
 
