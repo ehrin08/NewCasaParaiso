@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { run } from '../../../scripts/check-no-secrets.ts';
 import { databaseUrl } from './values.ts';
 
+// Every test here starts Git several times, which can pass 5 seconds on a busy PC.
+vi.setConfig({ testTimeout: 30_000 });
+
 const join_ = (...pieces: string[]) => pieces.join('');
 const tail = 'Ab3dEf6hIj9lMn2pQr5tUv8xYz1'.repeat(2);
 const jwt = (role: string) =>

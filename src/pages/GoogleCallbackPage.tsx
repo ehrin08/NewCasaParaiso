@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { STAY } from '../app/access.ts';
 import { carryCheckEmail } from '../app/carried.ts';
 import { LoadingPill } from '../app/components/LoadingPill.tsx';
 import { PageHeading } from '../app/components/PageHeading.tsx';
@@ -42,8 +43,8 @@ export function GoogleCallbackPage() {
       else if (result.kind === 'no_profile') setNoProfile(result.reference);
       else if (result.kind === 'unverified') {
         carryCheckEmail({ email: result.email, from: 'sign_in' });
-        go('/check-email');
-      } else go('/sign-in', { google: result });
+        go('/check-email', STAY);
+      } else go('/sign-in', { ...STAY, google: result });
     });
     return () => {
       current = false;

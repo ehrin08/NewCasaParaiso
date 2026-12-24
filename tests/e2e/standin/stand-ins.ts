@@ -17,6 +17,8 @@ export interface Account {
   name: string;
   role: Role;
   status: 'ok' | 'unverified' | 'inactive' | 'no_profile';
+  /** PASSWORD unless a reset changed it. */
+  password?: string;
 }
 
 export const person = (role: Role, extra: Partial<Account> = {}): Account => ({
@@ -30,7 +32,27 @@ export const person = (role: Role, extra: Partial<Account> = {}): Account => ({
 /** An answer to give instead of the usual one. 'offline' fails the request. */
 export type Fault = 'offline' | { status: number; code?: string };
 
-export type AuthCall = 'signup' | 'resend' | 'recover' | 'password' | 'pkce' | 'refresh';
+export type AuthCall =
+  | 'signup'
+  | 'resend'
+  | 'recover'
+  | 'password'
+  | 'pkce'
+  | 'refresh'
+  /** Using an email link. */
+  | 'verify'
+  /** Saving a new password. */
+  | 'update';
+const AUTH_CALLS: AuthCall[] = [
+  'signup',
+  'resend',
+  'recover',
+  'password',
+  'pkce',
+  'refresh',
+  'verify',
+  'update',
+];
 
 const REFERENCE = '7KQ2M9XA';
 const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -58,12 +80,34 @@ export class World {
   private gate: Promise<void> | null = null;
   private apiGate: Promise<void> | null = null;
   private usedCodes = new Set<string>();
+  /** Email links not yet used: the confirm token or reset hash, and whose it is. */
+  private links = new Map<string, string>();
+  private linkCount = 0;
   readonly unexpected: string[] = [];
   readonly problems: string[] = [];
 
   add(account: Account) {
     this.accounts.set(account.email, account);
     return account;
+  }
+
+  /** The address the "Confirm sign up" email would carry. */
+  confirmLink(email: string) {
+    const token = String(1_000_000_000 + ++this.linkCount);
+    this.links.set(token, email);
+    return `/confirm-email#token=${token}`;
+  }
+
+  /** The address the "Reset password" email would carry. */
+  resetLink(email: string) {
+    const hash = `hash${++this.linkCount}abcdef`;
+    this.links.set(hash, email);
+    return `/reset-password#token_hash=${hash}`;
+  }
+
+  /** As after an hour: the link no longer works. */
+  expire(link: string) {
+    this.links.delete(link.split('=')[1]!);
   }
 
   /** Holds every Auth answer until the returned function is called. */
@@ -138,15 +182,23 @@ export class World {
           <p><a href="${back}?error=access_denied&error_description=SECRET-PROVIDER-TEXT">Cancel</a></p>`,
       });
     }
-    if (path === 'user') return json(this.user(this.emailIn(request.headers().authorization)!));
+    if (path === 'user' && request.method() === 'GET') {
+      return json(this.user(this.emailIn(request.headers().authorization)!));
+    }
     if (path === 'logout') return route.fulfill({ status: 204, headers: cors });
 
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     const grant = url.searchParams.get('grant_type');
     const call = (
-      path === 'token' ? (grant === 'refresh_token' ? 'refresh' : grant) : path
+      path === 'token'
+        ? grant === 'refresh_token'
+          ? 'refresh'
+          : grant
+        : path === 'user'
+          ? 'update'
+          : path
     ) as AuthCall;
-    if (!['signup', 'resend', 'recover', 'password', 'pkce', 'refresh'].includes(call)) {
+    if (!AUTH_CALLS.includes(call)) {
       this.unexpected.push(request.url());
       return route.abort();
     }
@@ -168,8 +220,30 @@ export class World {
       this.usedCodes.add(code);
       return json(this.session(this.googleEmail));
     }
+    if (call === 'verify') {
+      const token = (body.token ?? body.token_hash) as string;
+      const owner = this.links.get(token);
+      // A confirm token works only with its own email.
+      if (!owner || (body.type === 'email' && body.email !== owner)) {
+        return refuse(403, 'otp_expired');
+      }
+      this.links.delete(token);
+      const verified = this.accounts.get(owner);
+      if (verified?.status === 'unverified') verified.status = 'ok';
+      return json(this.session(owner));
+    }
+    if (call === 'update') {
+      const email = this.emailIn(request.headers().authorization)!;
+      const owner = this.accounts.get(email);
+      const password = body.password as string;
+      if (password === (owner?.password ?? PASSWORD)) return refuse(422, 'same_password');
+      if (owner) owner.password = password;
+      return json(this.user(email));
+    }
     const account = this.accounts.get(body.email as string);
-    if (!account || body.password !== PASSWORD) return refuse(400, 'invalid_credentials');
+    if (!account || body.password !== (account.password ?? PASSWORD)) {
+      return refuse(400, 'invalid_credentials');
+    }
     if (account.status === 'unverified') return refuse(400, 'email_not_confirmed');
     return json(this.session(account.email));
   }
@@ -226,6 +300,8 @@ export class World {
           remove(id) { widgets[id].box.remove(); },
         };
         window.standinCaptcha = {
+          // What followed "#" in the address when this script ran.
+          hashOnLoad: location.hash,
           expire: () => Object.values(widgets).at(-1)['expired-callback'](),
           solve: () => solve(Object.keys(widgets).at(-1)),
         };

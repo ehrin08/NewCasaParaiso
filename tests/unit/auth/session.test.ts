@@ -406,3 +406,45 @@ describe('a browser that will not store', () => {
     expect(tab.controller.getState()).toEqual(signedOut());
   });
 });
+
+describe('handing over a session in place of another', () => {
+  const sessionOf = (token: string, id: string) => ({ ...session(token), user: { id } });
+  async function holding(id: string) {
+    const tab = openTab();
+    tab.controller.start();
+    tab.shared.values.set('casa.lastActivity', String(tab.clock.now()));
+    tab.shared.values.set('casa.auth', JSON.stringify(sessionOf('old', id)));
+    await tab.controller.check();
+    return tab;
+  }
+  const revoked = (tab: Awaited<ReturnType<typeof holding>>) =>
+    tab.auth.calls.filter((call) => call.startsWith('revoke'));
+
+  test("another person's session is revoked, and nobody is signed out here", async () => {
+    const tab = await holding('id-ben');
+    expect(await tab.controller.handOver(sessionOf('new', 'id-ana'))).toBeNull();
+    expect(revoked(tab)).toEqual(['revoke old']);
+    expect(tab.controller.getState()).toMatchObject({ status: 'signed_in' });
+    expect(tab.shared.log).not.toContain('set casa.signOutReason');
+    expect(tab.shared.log).not.toContain('remove casa.auth');
+  });
+
+  test("the same person's session is never revoked", async () => {
+    const tab = await holding('id-ana');
+    await tab.controller.handOver(sessionOf('new', 'id-ana'));
+    expect(revoked(tab)).toEqual([]);
+  });
+
+  test('a hand-over that fails revokes nothing', async () => {
+    const tab = await holding('id-ben');
+    tab.auth.setSessionError = new Error('no');
+    expect(await tab.controller.handOver(sessionOf('new', 'id-ana'))).not.toBeNull();
+    expect(revoked(tab)).toEqual([]);
+  });
+
+  test('a revocation that fails changes nothing', async () => {
+    const tab = await holding('id-ben');
+    tab.auth.revokeFails = true;
+    expect(await tab.controller.handOver(sessionOf('new', 'id-ana'))).toBeNull();
+  });
+});

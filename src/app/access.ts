@@ -19,9 +19,17 @@ export function rootAccess(state: AuthState): Access {
   return state.checkEmail ? 'go_check_email' : 'go_sign_in';
 }
 
-export function guestAccess(state: AuthState): Access {
+/**
+ * A link screen sends a person it refused to a signed-out screen with this history
+ * state: the screen then shows even beside another person's session.
+ */
+export const STAY = { stay: true } as const;
+export const asksToStay = (historyState: unknown) =>
+  (historyState as { stay?: unknown } | null)?.stay === true;
+
+export function guestAccess(state: AuthState, stays = false): Access {
   if (state.status === 'loading') return 'loading';
-  if (state.status === 'signed_in') return 'go_home';
+  if (state.status === 'signed_in') return stays ? 'allow' : 'go_home';
   return state.checkEmail ? 'go_check_email' : 'allow';
 }
 

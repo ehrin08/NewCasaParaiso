@@ -63,6 +63,14 @@ export function useFields<Field extends string>(
         },
       };
     },
+    /** Empties every field and removes every message. */
+    clear() {
+      presses.current?.drop();
+      const empty = Object.fromEntries(Object.keys(initial).map((field) => [field, '']));
+      latest.current = empty as Record<Field, string>;
+      setValues(latest.current);
+      setErrors({});
+    },
     /** Drops messages still waiting for a press to finish. */
     dropWaiting() {
       presses.current?.drop();

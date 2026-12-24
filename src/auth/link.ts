@@ -25,3 +25,19 @@ export function readLinkToken(win: LinkWindow, kind: LinkKind): string | null {
   win.history.replaceState(win.history.state, '', pathname + search);
   return token && FORMATS[kind].pattern.test(token) ? token : null;
 }
+
+/**
+ * Reads a link opened later in the same tab: only the part after "#" changes, so the
+ * page does not reload. Returns a function that stops watching.
+ */
+export function watchLinkToken(
+  win: LinkWindow & Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  kind: LinkKind,
+  onLink: (token: string | null) => void,
+): () => void {
+  const changed = () => {
+    if (win.location.hash) onLink(readLinkToken(win, kind));
+  };
+  win.addEventListener('hashchange', changed);
+  return () => win.removeEventListener('hashchange', changed);
+}

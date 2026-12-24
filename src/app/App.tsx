@@ -3,8 +3,10 @@ import type { Home } from '../../shared/api.ts';
 import { HOMES } from '../../shared/roles.ts';
 import { AuthProvider } from '../auth/AuthProvider.tsx';
 import { CheckEmailPage } from '../pages/CheckEmailPage.tsx';
+import { ConfirmEmailPage } from '../pages/ConfirmEmailPage.tsx';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage.tsx';
 import { GoogleCallbackPage } from '../pages/GoogleCallbackPage.tsx';
+import { ResetPasswordPage } from '../pages/ResetPasswordPage.tsx';
 import { SignInPage } from '../pages/SignInPage.tsx';
 import { SignUpPage } from '../pages/SignUpPage.tsx';
 import { ToastProvider } from './components/ToastProvider.tsx';
@@ -29,6 +31,9 @@ export function App() {
               </Route>
               {/* Not a guest route: it shows at once and decides for itself (5.9). */}
               <Route path="/google-callback" element={<GoogleCallbackPage />} />
+              {/* Nor are these: an email link opens its form whoever is signed in. */}
+              <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               {(Object.keys(HOMES) as Home[]).map((home) => (
                 <Route key={home} path={HOMES[home].path} element={<HomeRoute home={home} />} />
               ))}

@@ -81,6 +81,34 @@ test('an inactive account never reaches the main client and gets the notice', as
   expect(t.controller.getState()).toMatchObject({ status: 'signed_out', notice: 'inactive' });
 });
 
+describe('an inactive person and the session stored in this browser', () => {
+  const own = { ...session('recovery'), user: { id: 'id-ana', email: 'ana@example.com' } };
+  const storedAs = async (id: string) => {
+    const t = await setup(fail(403, 'account_inactive'));
+    t.script.verifyOtp = [{ session: own }];
+    t.storage.setItem('casa.lastActivity', String(t.clock.now()));
+    t.storage.setItem('casa.auth', JSON.stringify({ ...session('stored'), user: { id } }));
+    await t.controller.check();
+    expect(await t.reset.save(password)).toEqual({ kind: 'inactive' });
+    return t;
+  };
+
+  test("another person's session is left alone", async () => {
+    const t = await storedAs('id-ben');
+    expect(t.shared.values.get('casa.auth')).toContain('id-ben');
+    expect(t.log.filter((call) => call.startsWith('revoke'))).toEqual([]);
+    expect(t.controller.getState()).toEqual({ status: 'signed_in', userId: 'id-ben' });
+    expect(t.log).toContain('temp.signOut');
+  });
+
+  test("the same person's session is ended, with the notice", async () => {
+    const t = await storedAs('id-ana');
+    expect(t.shared.values.has('casa.auth')).toBe(false);
+    expect(t.log).toContain('revoke stored');
+    expect(t.controller.getState()).toMatchObject({ status: 'signed_out', notice: 'inactive' });
+  });
+});
+
 test.each(['no_profile', 'email_unverified'])(
   '%s is final: the temporary session is ended, with no inactive notice (finding 8)',
   async (code) => {
@@ -96,4 +124,29 @@ test('two presses at once use the link once', async () => {
   const [first, second] = await Promise.all([t.reset.save(password), t.reset.save(password)]);
   expect(second).toEqual(first);
   expect(t.log.filter((c) => c === 'temp.verifyOtp')).toHaveLength(1);
+});
+
+describe('a save whose answer was lost', () => {
+  const same = () => apiError(422, 'same_password');
+
+  test('repeated with the same password, "same password" means it was saved', async () => {
+    const t = await setup();
+    t.script.updateUser = [{ error: offline() }, { error: same() }];
+    expect(await t.reset.save(password)).toEqual({ kind: 'unavailable' });
+    expect(await t.reset.save(password)).toEqual({ kind: 'signed_in', home: 'appointments' });
+  });
+
+  test('a different password is still compared as usual', async () => {
+    const t = await setup();
+    t.script.updateUser = [{ error: offline() }, { error: same() }];
+    await t.reset.save(password);
+    expect(await t.reset.save({ password: 'the-old-one-1' })).toEqual({ kind: 'same_password' });
+  });
+
+  test('an answered failure is not remembered', async () => {
+    const t = await setup();
+    t.script.updateUser = [{ error: apiError(429, 'over_request_rate_limit') }, { error: same() }];
+    await t.reset.save(password);
+    expect(await t.reset.save(password)).toEqual({ kind: 'same_password' });
+  });
 });

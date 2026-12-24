@@ -1,12 +1,12 @@
 # 0003: Foundation and sign-in design
 
-- **Status:** Accepted by the user. The security review of this design is done and its findings are applied. The screens and Google sign-in code passed their code and security reviews on 2026-12-23. The "Try first" trials (section 14) are still to come
+- **Status:** Accepted by the user. The security review of this design is done and its findings are applied. The screens and Google sign-in code passed their code and security reviews on 2026-12-23. The "Try first" trials that need no real email or Google passed on 2026-12-24 (section 14)
 - **Date:** 2026-12-22
 - **Builds:** [requirements](../requirements/foundation-and-sign-in.md) ("AC-n", "R-n") and [screen spec](../design/foundation-and-sign-in.md) ("UI n")
 - **Added 2026-12-23:** Google sign-in, approved by the user ([requirements](../requirements/google-sign-in.md), "G-n"). Sections 1, 3, 4, 7, 8 and 12 to 15. Not tried with real Google yet
 - **Follows:** [0001](0001-stack.md) and [0002](0002-pre-build-decisions.md), which win over the handover
 
-Nothing here has been run against real Supabase or Google. Facts from outside carry a link and were read on 2026-12-22. "Source" means the public Supabase Auth code, release v2.200.0; the version hosted for `casa-test` may differ. **Unconfirmed** items are tested first (section 14).
+Parts have run against `casa-test` (section 14, results). Nothing has run against real Google. Facts from outside carry a link and were read on 2026-12-22. "Source" means the public Supabase Auth code, release v2.200.0; the version hosted for `casa-test` may differ. **Unconfirmed** items are tested first (section 14).
 
 ## Decisions made by the user
 
@@ -805,6 +805,20 @@ For the trials before row 24, the developer turns the button on for one run only
 
 Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before any push, because trials 3 to 6 need no tables. Then push all three migrations together, do checklist 15, and run it again for the parts of trial 2 that need the tables. A mistake found after the push is fixed with a new migration.
 
+**Results on `casa-test`, 2026-12-24.** Two full runs of `npm run try:first`:
+
+| Item | Result |
+| --- | --- |
+| 1 | Partly. `db:push` showed the target, applied all three migrations, and their objects belong to `postgres`. The wrong-certificate check has not been done |
+| 2 (a, b, c), 4, 5, 6 (a, b, d) | Passed |
+| 3 | Passed. The dashboard accepts the test secret. The real widget also passed in the browser under `npm run dev`, which has no security policy, so item 8 is still open |
+| 6 (c) | Not run. It needs real email |
+| 9 to 13 | Not run. They need Google |
+
+Also checked: an access token lasts 900 seconds; the API answers for `api` and refuses `public`, `app` and `graphql_public`; and the user signed in through the app and reached the Reception home page. `npm run test:db` has not been run yet.
+
+**"Status 0" in these scripts means the connection dropped,** not that Supabase answered wrongly. The user's home connection drops about half of all new connections to Cloudflare addresses, Supabase included. Run again, or use another network. Accounts left behind are removed by a run at least an hour later.
+
 | # | Try | If it fails |
 | --- | --- | --- |
 | 1 | With Docker stopped: `supabase link` works. `npm run db:push` shows the `casa-test` ref before anything is applied. Run once by hand with `PGSSLROOTCERT` pointing at a wrong certificate, the CLI refuses to connect; so does our helper. The objects it makes belong to `postgres` | Use our own runner (section 10). Never use `--db-url` or turn off the certificate check |
@@ -851,6 +865,7 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 If Google sign-in is offered at launch. Otherwise Google stays off in the `casa-prod` settings, not only hidden:
 
 - [ ] "Try first" 9 to 12 pass, and 9 is repeated on `casa-prod` before real customers.
+- [ ] Cancelling Google, or pressing Back on Google's page, beside another person's session is fixed. Today, someone who came from an email link, pressed the button and cancelled would land on the home page of the person still signed in here, because the full page load loses the "stay signed out" flag (seen by QA with stand-ins, 2026-12-24).
 - [ ] A separate Google client for `casa-prod`, with only its callback address. Its secret is only in Supabase.
 - [ ] Google's Audience is published ("In production"). Until then only listed test users can be relied on to get in.
 - [x] The user has decided how Google is used on shared spa computers, and by the owner and staff: see [Google sign-in, section 8](../requirements/google-sign-in.md#8-questions-answered). The account chooser asks which account, not for a password.
@@ -868,6 +883,5 @@ If Google sign-in is offered at launch. Otherwise Google stays off in the `casa-
 
 | Feature | Must do |
 | --- | --- |
-| Reset password screen | Fix `src/auth/reset.ts` first: when the person resetting is inactive, it ends the stored session even if that belongs to someone else. End it only if it is the same person, as `src/auth/api.ts` does (code review, 2026-12-23) |
 | User accounts | Test that an invitation never leaves a stranger's password working before giving a staff role (section 7). Reconsider the ban (section 6). Restore the "Invite user" template only then. Changing a staff email must also remove or check a linked Google sign-in: the old Google account may otherwise still get in (**Unconfirmed**; test it) |
 | My profile | Let people correct a name and phone typed by a stranger. Recheck reset links sent for the sender's own account (section 7). Decide on "Require current password" with the change-password screen |

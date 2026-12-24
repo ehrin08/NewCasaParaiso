@@ -1,6 +1,6 @@
 // Sign in (screen spec 5.4).
 
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { type AlertContent, noticeAlert, problemAlert } from '../app/alerts.ts';
 import { carryCheckEmail, carryForgotEmail } from '../app/carried.ts';
@@ -16,27 +16,33 @@ import { googleAlert } from '../app/screens.ts';
 import { useAlive } from '../app/useAlive.ts';
 import { useFields } from '../app/useFields.ts';
 import { useGoogleStart } from '../app/useGoogleStart.ts';
+import { useOnPageHide } from '../app/useOnPageHide.ts';
 import { useTitle } from '../app/useTitle.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { validateSignInForm } from '../auth/validation.ts';
+import { HOMES } from '../../shared/roles.ts';
 
 export function SignInPage() {
   const { state, actions, googleSignIn, dismissNotice } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { showNoProfile } = useOutletContext<GuestContext>();
+  const { showNoProfile, stays } = useOutletContext<GuestContext>();
   const captcha = useRef<CaptchaHandle>(null);
   const fields = useFields({ email: '', password: '' }, validateSignInForm);
   const [pending, setPending] = useState(false);
   const alive = useAlive();
-  // What /google-callback passed on: copied once, then removed from the history entry.
-  const fromGoogle = (location.state as { google?: unknown } | null)?.google;
-  const [alert, setAlert] = useState<AlertContent | null>(() => googleAlert(fromGoogle));
+  // What /google-callback or /reset-password passed on: copied once. The layout around
+  // this screen then removes it from the history entry.
+  const passed = location.state as { google?: unknown; refused?: unknown } | null;
+  const passedResult = passed?.google ?? (passed?.refused ? { kind: passed.refused } : undefined);
+  const [alert, setAlert] = useState<AlertContent | null>(() => googleAlert(passedResult));
   useTitle('Sign in');
-
-  useEffect(() => {
-    if (fromGoogle) void navigate(location.pathname, { replace: true, state: null });
-  }, [fromGoogle, location.pathname, navigate]);
+  // A page restored by Back after a full load must show nothing of the last person.
+  useOnPageHide(() => {
+    fields.clear();
+    setAlert(null);
+    dismissNotice();
+  });
 
   const google = useGoogleStart({
     onStart() {
@@ -67,7 +73,10 @@ export function SignInPage() {
     const result = await actions.signIn({ ...fields.values, ...token });
     captcha.current?.reset();
     // Signed in: the layout around this screen goes on to the person's home.
-    if (result.kind === 'signed_in') return;
+    if (result.kind === 'signed_in') {
+      if (stays && alive.current) void navigate(HOMES[result.home].path, { replace: true });
+      return;
+    }
     // A late answer must not move someone who has gone to another screen.
     if (!alive.current) return;
     setPending(false);

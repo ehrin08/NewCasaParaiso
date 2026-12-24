@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guestAccess, homeAccess, rootAccess } from '../../../src/app/access.ts';
+import { asksToStay, guestAccess, homeAccess, rootAccess } from '../../../src/app/access.ts';
 import type { AuthState } from '../../../src/auth/session.ts';
 
 const loading: AuthState = { status: 'loading' };
@@ -32,6 +32,22 @@ describe('sign-in, sign-up and the other signed-out screens', () => {
   });
   it('goes to Check your email when the session asks for it', () => {
     expect(guestAccess(unverified)).toBe('go_check_email');
+  });
+});
+
+describe('a person a link screen refused, beside another signed-in session', () => {
+  it('still sees the screen they were sent to', () => {
+    expect(guestAccess(signedIn, true)).toBe('allow');
+  });
+  it('changes nothing for the other states', () => {
+    expect(guestAccess(loading, true)).toBe('loading');
+    expect(guestAccess(unverified, true)).toBe('go_check_email');
+  });
+  it('is told apart by the history state', () => {
+    expect(asksToStay({ stay: true })).toBe(true);
+    expect(asksToStay(null)).toBe(false);
+    expect(asksToStay({ stay: 'yes' })).toBe(false);
+    expect(asksToStay({ google: { kind: 'inactive' } })).toBe(false);
   });
 });
 

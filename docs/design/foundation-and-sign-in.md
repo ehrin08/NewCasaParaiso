@@ -177,7 +177,7 @@ Use this SVG. Set the size with a class. `fill` attributes are allowed; no `styl
 | State | Behaviour |
 | --- | --- |
 | Pending | Text "Opening Google..." (P), mark stays. `aria-disabled="true"`, full opacity, further presses do nothing. Focus stays on it |
-| Rest of the form while pending | The submit button keeps its label and gets `aria-disabled="true"`; clicking it or pressing Enter does nothing. Fields stay readable and editable and show no new validation. Password fields are emptied at once, so the Back button cannot bring a typed password back. Other values stay until the page is left. CAPTCHA and links are unchanged. An old form alert or notice is removed |
+| Rest of the form while pending | The submit button keeps its label and gets `aria-disabled="true"`; clicking it or pressing Enter does nothing. Fields stay readable and editable and show no new validation. Password fields are emptied at once. Every other field is emptied when the page is left, so the Back button cannot bring typed details back. CAPTCHA and links are unchanged. An old form alert or notice is removed |
 | While the password form is pending | The Google button gets `aria-disabled="true"` |
 | Offline, or the redirect cannot start | Do not leave. Show the network failure alert from 2.2, focus it, restore both buttons |
 | Still on the page after 10 seconds (P) | Same as above |
@@ -371,8 +371,6 @@ Never put the email in the address bar.
 
 ### 5.3 Confirm your email (from the email link)
 
-**Build later,** after trials.
-
 The link opens this screen on any device. Opening it changes nothing. The account is verified only after the right email and password are entered (AC-13).
 
 **Heading:** "Confirm your email" (P)
@@ -391,6 +389,17 @@ Email and Password fields, as on Sign in. Then CAPTCHA and primary "Confirm emai
 | Network, limit, other | Section 2.2. Keep both values |
 
 A link with missing or broken parts shows "Link not valid" at once.
+
+**Email links on a shared device** (this screen and 5.6, decided 2026-12-24)
+
+| Case | Behaviour |
+| --- | --- |
+| Another person is signed in here | The link screen still shows. Its links to Sign in and Forgot password, and the screens after them, stay signed-out screens until someone signs in. This is an exception to "Signed in already" in 5.2, 5.4 and 5.5: otherwise the person would land on someone else's page |
+| Their session | Opening a link never ends it, or anyone could sign staff out by sending a link. It ends, here and on the server, when the new person is signed in |
+| Reload, or Back to the link screen | "Link not valid" with empty fields, so the next person cannot use a link left open. Opening the email link again works while it is unused |
+| Reload on a screen after it, or Back then Forward | Goes to the home page of the person still signed in here. Accepted: they never signed out, so typing the address shows the same page. The rule above guides people who follow the links; it does not hide a session that is still open |
+| A second link in the same tab | Starts afresh with empty fields |
+| Any signed-out form left by a full page load, then Back | Every field is empty, so a typed name, email, phone or password cannot reach the next person |
 
 ### 5.4 Sign in
 
@@ -451,8 +460,6 @@ One field: Email (`email`, `autocomplete="email"`, same messages as Sign up). CA
 
 ### 5.6 Reset password (from the email link)
 
-**Build later,** after trials.
-
 Signed-out shell. Opening the link must not open any app page or show the signed-in shell until the new password is saved. Leaving without saving leaves the person signed out.
 
 **Heading:** "Set a new password" (P)
@@ -468,7 +475,7 @@ Both have show/hide. Primary "Save password" (P), pending "Saving..." (P). No CA
 | --- | --- |
 | Ready | The form shows at once. Whether the link is valid is known only when "Save password" is pressed |
 | Expired or used link (AC-27, AC-32), or a link with missing parts | Heading "Link not valid" (P). Error alert "This link is no longer valid. Request a new one." Primary "Request a new link" (P) to Forgot password. Link "Sign in". No fields |
-| Same as old password (if refused) | On field 1: "Choose a password you have not used for this account." (P) |
+| Same as old password (if refused) | On field 1: "Choose a password you have not used for this account." (P). Exception: if the first save got no answer and the same password is then refused as already used, it counts as saved, because the app cannot tell whether the first request arrived |
 | Success, active | Go to the role's home, signed in, with toast "Password updated." (AC-26) |
 | Success, inactive | Go to Sign in with the inactive notice (AC-30) |
 | Network, limit, other | Section 2.2. Keep both values |

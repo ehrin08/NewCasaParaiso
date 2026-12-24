@@ -1,12 +1,12 @@
 // Which screen an address shows, for the current session (screen spec 3.5 and 6).
 
-import { Fragment, type ReactNode, useState } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Home } from '../../shared/api.ts';
 import { HOMES, ROLE_HOME } from '../../shared/roles.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { HomePage } from '../pages/HomePage.tsx';
-import { guestAccess, homeAccess, rootAccess } from './access.ts';
+import { asksToStay, guestAccess, homeAccess, rootAccess } from './access.ts';
 import { carryCheckEmail } from './carried.ts';
 import { LoadingPill } from './components/LoadingPill.tsx';
 import { ErrorPage } from './ErrorPage.tsx';
@@ -69,11 +69,24 @@ export function RootRoute() {
 /** Sign in, sign up, check your email and forgot password, in one shell. */
 export function GuestRoutes() {
   const { state } = useAuth();
-  const { pathname, key } = useLocation();
+  const { pathname, search, hash, key, state: passed } = useLocation();
+  const navigate = useNavigate();
   // An account with no profile: the 403 page takes the whole screen, not the shell's box.
   const [noProfile, setNoProfile] = useState<{ reference: string; key: string } | null>(null);
   const person = usePersonKey();
-  const access = guestAccess(state);
+  // A link screen asked these screens to show beside whoever is signed in here. It holds
+  // while the person moves among them, until someone else signs in.
+  const asked = asksToStay(passed);
+  const [flag, setFlag] = useState<{ beside: string | undefined } | null>(null);
+  if (asked && !flag) setFlag({ beside: person });
+  const stays = flag !== null && (state.status !== 'signed_in' || person === flag.beside);
+  const access = guestAccess(state, stays);
+  // Once read, the flag leaves the history entry, so that neither Back nor a reload can
+  // use it again. The screen has copied what else was there while it was first drawn.
+  const read = asked && access === 'allow';
+  useEffect(() => {
+    if (read) void navigate({ pathname, search, hash }, { replace: true, state: null });
+  }, [read, pathname, search, hash, navigate]);
   if (access === 'go_home') return <GoHome key={person} />;
   if (state.status === 'signed_out' && state.checkEmail) {
     if (pathname !== '/check-email') return <GoCheckEmail email={state.checkEmail} />;
@@ -85,6 +98,7 @@ export function GuestRoutes() {
     return <ErrorPage kind="no_profile" reference={noProfile.reference} />;
   }
   const guest: GuestContext = {
+    stays,
     showNoProfile: (reference) => setNoProfile({ reference, key }),
   };
   return (

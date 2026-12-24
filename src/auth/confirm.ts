@@ -1,6 +1,6 @@
 // "Confirm your email" (decision 0003, sections 5 and 7). The link is used only after
 // the typed password is proven right, so a stranger's password cannot survive.
-// Depends on Supabase behaviour not yet tried for real (section 14, items 4 and 5).
+// Tried on casa-test on 2026-12-24 (section 14, items 4 and 5).
 
 import { type SignInInput, type SignInResult, signInTemporary } from './actions.ts';
 import type { AuthSession } from './clients.ts';

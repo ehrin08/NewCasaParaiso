@@ -91,7 +91,7 @@ Decided by the user on 2026-12-22: React, Vite and TypeScript; Hono on Cloudflar
 - Develop and test against the hosted `casa-test` project, with made-up data only. Run database tests one at a time and clean up after them.
 - Change the database only through hand-written migration files. Push to `casa-test` first, then `casa-prod`.
 - Never reset `casa-prod`. Ask the user before resetting `casa-test`.
-- `casa-test` exists (Singapore, no tables yet). `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
+- `casa-test` exists (Singapore). The three foundation migrations were pushed on 2026-12-23, so never edit those files; add new ones. It holds seven shared made-up accounts from `npm run accounts:test`. `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
 - Ask the user before every deployment, test included. Do not set up automatic deploys.
 
 ## Decisions

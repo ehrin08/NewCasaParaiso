@@ -11,6 +11,7 @@ import { PageHeading } from '../app/components/PageHeading.tsx';
 import { TextField } from '../app/components/TextField.tsx';
 import { useCooldown } from '../app/useCooldown.ts';
 import { useFields } from '../app/useFields.ts';
+import { useOnPageHide } from '../app/useOnPageHide.ts';
 import { useTitle } from '../app/useTitle.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { validateEmail } from '../auth/validation.ts';
@@ -28,6 +29,11 @@ export function ForgotPasswordPage() {
   const [alert, setAlert] = useState<AlertContent | null>(null);
   const cooldown = useCooldown('recover');
   useTitle('Forgot password');
+  // A page restored by Back after a full load must show nothing of the last person.
+  useOnPageHide(() => {
+    fields.clear();
+    setAlert(null);
+  });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

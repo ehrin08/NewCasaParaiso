@@ -1,6 +1,6 @@
 # Foundation and sign-in
 
-- **Status:** Approved by the user on 2026-12-22, with assumptions A1 to A7. Built and tested with stand-ins, except the Confirm your email and Reset password screens. Nothing has run on `casa-test` yet.
+- **Status:** Approved by the user on 2026-12-22, with assumptions A1 to A7. Built and tested with stand-ins. On `casa-test`, the database, the test accounts and signing in work; checks with real email are still to come.
 - **Date:** 2026-12-22
 - **Phase:** first slice of handover phase 1.
 - **Design:** [0003](../decisions/0003-foundation-and-sign-in-design.md). AC-11, 13, 18, 27 and 32 use the wording it proposes.
@@ -229,7 +229,7 @@ Error page texts (SEC):
 | AC-41 | Opening another role's home address shows the 403 page. Allowed: super admin and admin on Admin Today; receptionist on Reception Today; therapist on Therapist Today; customer on My appointments. All other pairs are refused | Auto | ROL |
 | AC-42 | Calling the server for another role's home data directly, without the website, returns 403 and no data. With no token or a bad token it returns 401 | Auto | ROL, SEC t4, REQ |
 | AC-43 | A signed-out visitor opening a home address sees the 401 page with a link to sign in | Auto | SEC, A |
-| AC-44 | A signed-in person opening Sign in or Sign up goes to their home page | Auto | A |
+| AC-44 | A signed-in person opening Sign in or Sign up goes to their home page. Exception: when someone came from an email link on a device where another person is signed in ([screen spec](../design/foundation-and-sign-in.md), 5.3) | Auto | A |
 | AC-45 | Changing data kept in the browser (stored role, sign-up metadata) does not open another role's page | Auto | SEC, SET |
 
 ### Super admin step

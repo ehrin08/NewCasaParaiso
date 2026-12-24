@@ -14,6 +14,7 @@ import { TextField } from '../app/components/TextField.tsx';
 import { useAlive } from '../app/useAlive.ts';
 import { useFields } from '../app/useFields.ts';
 import { useGoogleStart } from '../app/useGoogleStart.ts';
+import { useOnPageHide } from '../app/useOnPageHide.ts';
 import { useTitle } from '../app/useTitle.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { validateSignUpForm } from '../auth/validation.ts';
@@ -30,6 +31,11 @@ export function SignUpPage() {
   const alive = useAlive();
   const [alert, setAlert] = useState<AlertContent | null>(null);
   useTitle('Sign up');
+  // A page restored by Back after a full load must show nothing of the last person.
+  useOnPageHide(() => {
+    fields.clear();
+    setAlert(null);
+  });
 
   const google = useGoogleStart({
     onStart() {

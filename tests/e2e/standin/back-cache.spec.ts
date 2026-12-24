@@ -118,7 +118,7 @@ test('a typed password does not come back with Back from Google', async ({ page 
   await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
 
   await goBackRestored(page);
-  await expect(emailBox(page)).toHaveValue('ana@casa-test.invalid');
+  await expect(emailBox(page)).toHaveValue('');
   await expect(passwordBox(page)).toHaveValue('');
   await expect(confirm).toHaveValue('');
 });

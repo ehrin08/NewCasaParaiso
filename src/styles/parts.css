@@ -202,7 +202,9 @@
   margin-top: 3px;
 }
 
+/* Padding on an inline link makes it 44 px to press without spreading the lines. */
 .alert a {
+  padding-block: 12px;
   color: inherit;
 }
 

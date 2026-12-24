@@ -1,9 +1,9 @@
 // "Set a new password" (decision 0003, section 5). The link is used when Save is
 // pressed. If saving then fails, the temporary session stays in memory for another try.
-// Depends on Supabase behaviour not yet tried for real (section 14, item 6).
+// Tried on casa-test on 2026-12-24 (section 14, item 6, parts a, b and d).
 
 import type { AuthSession, TemporaryAuth } from './clients.ts';
-import { errorParts, mapOtherError } from './errors.ts';
+import { errorParts, isNetworkError, mapOtherError } from './errors.ts';
 import { caught, discard, type FinishResult, finishSignIn, type FlowDeps } from './finish-sign-in.ts';
 
 export type ResetResult =
@@ -21,6 +21,8 @@ export interface PasswordReset {
 export function createPasswordReset(deps: FlowDeps, tokenHash: string): PasswordReset {
   let held: { auth: TemporaryAuth; session: AuthSession; email: string } | null = null;
   let saved = false;
+  /** Passwords whose save got no answer, so it may have gone through. Memory only. */
+  const unanswered = new Set<string>();
   let saving: Promise<ResetResult> | null = null;
 
   async function attempt(password: string): Promise<ResetResult> {
@@ -36,23 +38,27 @@ export function createPasswordReset(deps: FlowDeps, tokenHash: string): Password
       held = { auth, session: data.session, email: data.session.user.email ?? '' };
     }
     const { auth, email } = held;
+    const personId = held.session.user.id;
 
     const { error } = await caught(auth.updateUser({ password }));
     if (error) {
       const { name, code } = errorParts(error);
       if (code === 'same_password') {
         // After a save that did go through, this is just the second press.
-        if (!saved) return { kind: 'same_password' };
+        // So is one whose answer never arrived: it is their password now.
+        if (!saved && !unanswered.has(password)) return { kind: 'same_password' };
       } else if (code === 'weak_password' || code === 'validation_failed') {
         return { kind: 'password_rejected' };
       } else if (name === 'AuthSessionMissingError' || code === 'refresh_token_not_found') {
         held = null;
         return { kind: 'link_invalid' };
       } else {
+        if (isNetworkError(error)) unanswered.add(password);
         return problem(error);
       }
     }
     saved = true;
+    unanswered.clear();
 
     // The library may have refreshed the tokens since the link was used.
     const current = (await caught(auth.getSession())).data.session ?? held.session;
@@ -61,7 +67,10 @@ export function createPasswordReset(deps: FlowDeps, tokenHash: string): Password
     if (result.kind === 'inactive' || result.kind === 'no_profile' || result.kind === 'unverified') {
       held = null;
       await discard(auth);
-      if (result.kind === 'inactive') await deps.session.end('inactive');
+      // Someone else's session in this browser is not this person's to end.
+      if (result.kind === 'inactive' && !deps.session.holdsAnother(personId)) {
+        await deps.session.end('inactive');
+      }
     }
     return result;
   }

@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { readLinkToken } from '../../../src/auth/link.ts';
+import { describe, expect, test } from 'vitest';
+import { readLinkToken, watchLinkToken } from '../../../src/auth/link.ts';
 
 function fakeWindow(hash: string) {
   const replaced: [unknown, string][] = [];
@@ -43,4 +43,44 @@ test('no hash: nothing to read or remove', () => {
   const { win, replaced } = fakeWindow('');
   expect(readLinkToken(win, 'reset')).toBeNull();
   expect(replaced).toHaveLength(0);
+});
+
+describe('a later link in the same tab (only the part after # changes)', () => {
+  function watched() {
+    const { win, replaced } = fakeWindow('');
+    const events = new EventTarget();
+    const tokens: (string | null)[] = [];
+    const stop = watchLinkToken(Object.assign(events, win), 'confirm', (token) => tokens.push(token));
+    const open = (hash: string) => {
+      win.location.hash = hash;
+      events.dispatchEvent(new Event('hashchange'));
+    };
+    return { open, stop, tokens, replaced };
+  }
+
+  test('is read as a new link and removed from the address', () => {
+    const t = watched();
+    t.open('#token=0123456789');
+    expect(t.tokens).toEqual(['0123456789']);
+    expect(t.replaced).toEqual([[{ idx: 3 }, '/confirm-email?a=1']]);
+  });
+
+  test('a broken one is reported as such', () => {
+    const t = watched();
+    t.open('#token=abc');
+    expect(t.tokens).toEqual([null]);
+  });
+
+  test('losing the hash is not a new link', () => {
+    const t = watched();
+    t.open('');
+    expect(t.tokens).toEqual([]);
+  });
+
+  test('nothing is read after stopping', () => {
+    const t = watched();
+    t.stop();
+    t.open('#token=0123456789');
+    expect(t.tokens).toEqual([]);
+  });
 });

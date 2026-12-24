@@ -47,6 +47,8 @@ export interface SessionController {
   refresh(): Promise<TokenResult>;
   /** Whether the stored session is still this person's. Never a question of rights. */
   holds(userId: string | undefined): boolean;
+  /** Whether a session is stored that is not this person's. */
+  holdsAnother(userId: string | undefined): boolean;
   /** Gives a temporary session to the main client. Resolves to its error, or null. */
   handOver(session: AuthSession): Promise<unknown>;
   signOut(): Promise<void>;
@@ -229,6 +231,7 @@ export function createSessionController(deps: {
     getToken,
     refresh: () => token(() => auth.refreshSession()),
     async handOver(session) {
+      const replaced = storage.getItem(SESSION_KEY);
       try {
         // The time first: otherwise the idle check could see a session without one.
         storage.setItem(ACTIVITY_KEY, String(now()));
@@ -237,6 +240,13 @@ export function createSessionController(deps: {
           refresh_token: session.refresh_token,
         });
         if (error) return error;
+        // Another person's session has gone from this browser: end it on the server too.
+        // Never the same person's: a repeated save may hand over a session already stored.
+        const before = readUserId(replaced);
+        if (replaced !== null && before && session.user.id && before !== session.user.id) {
+          const tokens = readTokens(replaced);
+          if (tokens) void revoke(tokens).catch(() => {});
+        }
         setSignedIn();
         return null;
       } catch (error) {
@@ -251,6 +261,7 @@ export function createSessionController(deps: {
       }
     },
     holds: (userId) => hasSession() && readUserId(storage.getItem(SESSION_KEY)) === userId,
+    holdsAnother: (userId) => hasSession() && readUserId(storage.getItem(SESSION_KEY)) !== userId,
     signOut: () => end(null),
     end,
     onStorage(key, newValue) {

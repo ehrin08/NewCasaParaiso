@@ -86,10 +86,6 @@ for (const [status, code, title] of [
 test('AC-51 AC-52 an unknown address shows 404, signed out and signed in', async ({ page }) => {
   await page.goto('/nothing-here');
   await expectErrorPage(page, 404, 'We could not find that page.', 'Sign in');
-  for (const unbuilt of ['/confirm-email', '/reset-password']) {
-    await page.goto(unbuilt);
-    await expect(heading(page, 'We could not find that page.')).toBeVisible();
-  }
   await signIn(page, person('admin'));
   await page.goto('/nothing-here');
   await expectErrorPage(page, 404, 'We could not find that page.', 'Go to my home page');

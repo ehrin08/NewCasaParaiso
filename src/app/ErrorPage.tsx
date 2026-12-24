@@ -31,6 +31,8 @@ export function ErrorPage({
       reference={reference ?? made}
       signedIn={state.status === 'signed_in'}
       noProfile={kind === 'no_profile'}
+      // "Sign out" on the no-profile page deliberately leaves nobody signed in here, even if
+      // the stored session is someone else's.
       onSignOut={() => void actions.signOut().then(() => window.location.assign('/sign-in'))}
     />
   );

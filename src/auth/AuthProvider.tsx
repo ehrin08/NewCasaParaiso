@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { attachBrowserEvents } from './browser.ts';
-import { type LinkKind, readLinkToken } from './link.ts';
+import { type LinkKind, readLinkToken, watchLinkToken } from './link.ts';
 import { type AuthServices, createAuthServices } from './services.ts';
 
 const AuthContext = createContext<AuthServices | null>(null);
@@ -59,8 +59,16 @@ export function useAuth() {
   };
 }
 
-/** The token from an email link, read once and removed from the address bar. */
-export function useLinkToken(kind: LinkKind): string | null {
-  const [token] = useState(() => readLinkToken(window, kind));
-  return token;
+/**
+ * The token from an email link, read once and removed from the address bar. `visit`
+ * goes up when another link is opened in this tab, so that the screen can start afresh.
+ */
+export function useLinkToken(kind: LinkKind): { token: string | null; visit: number } {
+  // StrictMode runs this twice and keeps the first result, which has the token.
+  const [link, setLink] = useState(() => ({ token: readLinkToken(window, kind), visit: 0 }));
+  useEffect(
+    () => watchLinkToken(window, kind, (token) => setLink(({ visit }) => ({ token, visit: visit + 1 }))),
+    [kind],
+  );
+  return link;
 }

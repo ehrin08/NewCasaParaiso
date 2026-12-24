@@ -82,3 +82,34 @@ test('with reduced motion the photo is still and there is no button', async ({ p
     .evaluate((photo) => getComputedStyle(photo).animationName);
   expect(name).toBe('none');
 });
+
+test('AC-54 the email link screens fit every width', async ({ page, world }) => {
+  for (const address of [
+    world.confirmLink('a@casa-test.invalid'),
+    '/confirm-email',
+    world.resetLink('a@casa-test.invalid'),
+    '/reset-password',
+  ]) {
+    // A change after "#" alone would not load the page again.
+    await page.goto('about:blank');
+    await page.goto(address);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expectNoSidewaysScroll(page, address);
+  }
+});
+
+test('AC-54 the email link screens fit every width with messages showing', async ({
+  page,
+  world,
+}) => {
+  await page.goto(world.confirmLink('a@casa-test.invalid'));
+  await page.getByLabel('Email', { exact: true }).fill('a@casa-test.invalid');
+  await page.getByLabel('Password', { exact: true }).fill('wrong-password');
+  await expect(page.getByRole('button', { name: 'Stand-in check' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expectNoSidewaysScroll(page, 'confirm, wrong details');
+  await page.goto(world.resetLink('a@casa-test.invalid'));
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expectNoSidewaysScroll(page, 'reset with errors');
+});
