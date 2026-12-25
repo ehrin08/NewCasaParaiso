@@ -137,7 +137,7 @@ The server enforces all of this, not only the screen. (ROL, FDN)
 | R16 | A change that started before today is **ended**: its last day becomes yesterday, it stays on record and today reopens at once | HRS |
 | R17 | A change that starts today or later is **removed** (deleted) | HRS, INV |
 | R18 | A change that is already over cannot be ended or removed | A |
-| R19 | If someone else changed the usual hours or the gap since they were opened, saving is refused. Ending or removing a change that someone else already ended or removed is refused | REQ; A |
+| R19 | If someone else changed the usual hours or the gap since they were opened, saving is refused. Ending or removing a change that someone else already ended or removed is refused. If nobody else did it but the change is no longer as shown, for example because midnight passed, the message says so without blaming anyone | REQ; A |
 | R20 | No direct table access. Every request is checked on the server: signed in, verified, active, owner or administrator. Who added each change is recorded | SEC, DATA, FDN |
 | R25 | Every change to the usual hours or the gap is recorded: old and new values through the list of saved versions, who, and when. No screen shows it yet | The user, 2026-12-26 |
 | R21 | A start or last date is at most two years ahead | A |
@@ -214,7 +214,7 @@ One admin area, **Opening hours**, with a menu link for the owner and administra
 | ID | Criterion | Check | Source |
 | --- | --- | --- | --- |
 | AC-11 | Saving 3:00 PM to 8:00 PM makes every date without a dated change open 3:00 PM to 8:00 PM, today included | Auto | HRS t1, R7 |
-| AC-12 | Closing at 12:00 AM is accepted. Closing at 1:00 AM, closing equal to or before opening, and 1:15 PM are refused, and the old hours stay | Auto | R2, R6, HRS t15 |
+| AC-12 | With opening at 1:00 PM, closing at 12:00 AM is accepted. Closing at 1:00 AM, closing equal to or before opening, and 1:15 PM are refused, and the old hours stay | Auto | R2, R6, HRS t15 |
 | AC-13 | A gap of 0, 15 and 120 is accepted. -1, 121, 7.5 and empty are refused | Auto | R8 |
 
 ### Dated changes
@@ -259,7 +259,7 @@ One admin area, **Opening hours**, with a menu link for the owner and administra
 | Part-day closure outside the open hours | Saved. No effect | A |
 | Part-day closures that cover the whole day, or overlap each other | All are cut out. A day with nothing left shows as closed | R14, R15; display is A |
 | Open-ended special hours already exist | No other special hours can be added until it is ended | R14 |
-| Owner now knows the reopening date of an open-ended closure | End it, then add a closure from today to the last closed day. There is a short moment with today open | R11, R16; A |
+| Owner now knows the reopening date of an open-ended closure | Add a closure from today to the last closed day first, then end the open-ended one. Closures may overlap, so today never opens by accident. For special hours, which may not overlap, a short moment with the usual hours cannot be avoided | R11, R16; A |
 | A change that starts today | It is removed, not ended | R17 |
 | Usual hours changed while special hours exist | Special dates keep their special times | R15 |
 | A closure added for today while the spa is open | Allowed now. With booking, confirmed visits will block it | HRS |
@@ -325,9 +325,9 @@ Criteria this part must include:
 
 | # | Assumption |
 | --- | --- |
-| A1 | The cleaning gap sits on the Opening hours screen, allows 0 to 120 minutes and starts at 0 (R8) |
+| A1 | The cleaning gap sits on the Opening hours screen, allows 0 to 120 minutes and starts at 15 (R8) |
 | A2 | The usual closing time can still be changed, up to midnight. D2's "11:00 PM every day" is today's value, not a fixed limit |
-| A3 | A change to the usual hours applies from today; old values are not kept |
+| A3 | A change to the usual hours applies from today. Old values are kept in the history (R25) |
 | A4 | Dated changes are not edited. Finished ones cannot be ended or removed (R18) |
 | A5 | Calendar shows times from today onward; list order, new wording, spaces-only reasons and double-click protection as written |
 | A6 | Part-day closures outside or covering the open hours are allowed |
@@ -346,7 +346,7 @@ Criteria this part must include:
 | --- | --- | --- | --- |
 | Q1 | Do you still open at 1:00 PM every day, with no weekday different? | Yes. You can change it on the screen | Launch |
 | Q2 | Which holidays or dates will you be closed? | Add them on the screen as you decide | Online booking |
-| Q3 | How many minutes do you need to clean between visits? | 0 for now | Online booking |
+| Q3 | How many minutes do you need to clean between visits? **Answered 2026-12-26: 15** | 15 | Online booking |
 | Q4 | Are you the only one who should create staff accounts and switch them off? | Yes | Part 2 |
 | Q5 | May a therapist's shift run past closing time, for example to tidy up? Customers still finish by closing | Yes, allow it, so a short day does not break the repeating week | Part 4 |
 | Q6 | Does every therapist do every massage? | No assumption made. You tick each person's services | Part 3 |

@@ -27,6 +27,19 @@ const ERRORS = {
   length_missing: { status: 409, message: 'Set the length before switching this on.' },
   addon_in_use: { status: 409, message: 'This add-on is included in a package.' },
   addon_unavailable: { status: 409, message: 'An included add-on is not available.' },
+  // Opening hours: design 0005, section 7.
+  out_of_date: {
+    status: 409,
+    message: 'This change is no longer as shown. Reload and check.',
+  },
+  hours_overlap: {
+    status: 409,
+    message: 'Special hours are already set on some of these dates. End or remove those first.',
+  },
+  already_added: {
+    status: 409,
+    message: 'This change was already added, before you edited it.',
+  },
 } as const satisfies Record<ErrorCode, { status: number; message: string }>;
 
 export const ROUTES = {

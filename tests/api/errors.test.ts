@@ -32,6 +32,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   length_missing: 'Set the length before switching this on.',
   addon_in_use: 'This add-on is included in a package.',
   addon_unavailable: 'An included add-on is not available.',
+  out_of_date: 'This change is no longer as shown. Reload and check.',
+  hours_overlap: 'Special hours are already set on some of these dates. End or remove those first.',
+  already_added: 'This change was already added, before you edited it.',
 };
 
 /** The whole answer must be the contract shape and nothing else. */

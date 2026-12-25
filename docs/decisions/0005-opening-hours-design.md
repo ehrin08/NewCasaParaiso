@@ -1,11 +1,11 @@
 # 0005: Opening hours design
 
-- **Status:** Draft, not approved
+- **Status:** Accepted by the Project Manager; plan approved by the user on 2026-12-26. Security check of the design to follow
 - **Date:** 2026-12-26
 - **Builds:** part 1 of [hours and schedules](../requirements/hours-and-schedules.md) ("R1", "AC-1") and its [screen spec](../design/opening-hours.md) ("UI n")
 - **Follows:** [0002](0002-pre-build-decisions.md), [0003](0003-foundation-and-sign-in-design.md) and [0004](0004-catalogue-design.md). What is not mentioned here works as in 0004: closed tables, thin `api` functions over `app` functions, role check, lock, role check again, request checks, error shape, clean-up
 
-**None of the SQL or code here has been run.** **Unconfirmed** items are rehearsed first (section 13).
+**Nothing has been run on `casa-test`.** On 2026-12-26 the tables, `open_days` and the core of add, end and remove ran in a throwaway in-memory PostgreSQL 19, outside the project. Section 13 says what that showed. **Unconfirmed** items are rehearsed first.
 
 ## Summary
 
@@ -18,7 +18,7 @@
 | "Today" | One database function. Tests move the data, not the clock |
 | Stale edits | A version on the settings row. The state of the row for End and Remove |
 | Repeats after a lost answer | A key per form visit for Add. The history for End, Remove and usual hours |
-| History | Yes. It is also what makes repeats safe |
+| History | Every change, with who and when (R25). It is also what makes repeats safe (R24) |
 | New packages, new extensions | None |
 
 ## 1. Tables
@@ -86,12 +86,13 @@ create index hours_history_rule on app.hours_history (rule_id);
 | --- | --- |
 | R2, R4, R6, R8, R10, R12, R13 | Table constraints. The Worker checks too, for the messages |
 | R14 | Exclusion constraint |
-| R1, R11 (not in the past), R16, R17, R18, R21 (two years) | Functions, because they depend on today |
+| R1, R11 (not in the past), R16, R17, R18, R21 (two years), R23, R24 | Functions, because they depend on today |
 | R5 | One settings row |
-| R15 | `app.open_days` |
+| R15, R22 | `app.open_days` |
+| R25 | Trigger on both tables |
 | R19 | Version, and the state of the row, under the lock |
 | R20 | Closed tables, grants, `app.require_role`, `created_by` |
-| R7 (gap), R9, conflict guard | Booking (section 14) |
+| R8 (new bookings only), R9, conflict guard | Booking (section 14) |
 
 ## 2. Today, dates and times
 
@@ -268,31 +269,28 @@ if not found then perform app.require_own_repeat(p_id, 'delete'); end if;
 
 The form asks once its dates and times are valid. If the answer is no, the summary adds "The spa is already closed at that time." It is only a hint: adding stays allowed, and if the question fails the form says nothing and does not wait.
 
-## 5. History: recommended
+## 5. History (R25, AC-34)
 
-One row for each add, end, removal and change of the usual hours or gap, with the whole row, who, and when. Two reasons:
+One row for each change of the usual hours or gap, with the whole row as saved, who, and when. The user approved this on 2026-12-26. The starting row is recorded too, by the migration, so the first real change has something to compare with. A recognised repeat adds no row.
 
-1. End and Remove need it, to tell this person's repeat from someone else's change.
-2. It cannot be filled in later. With booking, "were you open that day, and who changed it?" becomes a real question.
+**Dated changes are recorded in the same table.** R24 needs it: a removed change is gone, and only the history can tell this person's repeat from someone else's removal.
 
-It has no screen, and no function returns it. Limits: removing a change does not remove its reason from the history, so nobody should type private or health details there. Customers will see the reason anyway.
-
-This goes further than requirement A3 ("old values are not kept"), so the owner must agree. If the answer is no, record only dated changes; the repeat of a usual-hours save then shows as `stale`.
+It has no screen, and no function returns, changes or deletes it. Limits: removing a change does not remove its reason from the history, so nobody should type private or health details there. Customers will see the reason anyway.
 
 ## 6. Migrations and starting data
 
 | Order | Name | Holds |
 | --- | --- | --- |
-| 8 | `opening_hours_tables` | Tables, triggers, security, revokes, then the settings row |
+| 8 | `opening_hours_tables` | Tables, `record_hours_change`, triggers, security, revokes. Last, the settings row, so that the trigger records it |
 | 9 | `opening_hours_functions` | Functions, revokes, grants |
 
 ```sql
 insert into app.settings (id, opens_at, closes_at, turnaround_minutes)
-values (1, '13:00', '23:00', 0)
+values (1, '13:00', '23:00', 15)
 on conflict (id) do nothing;
 ```
 
-Loading again never overwrites an edited value (AC-1). No dated changes are loaded. Q1 (opening at 1:00 PM) does not block the push, because the screen can change it.
+Loading again never overwrites an edited value (AC-1). No dated changes are loaded: holidays and occasions are entered on the screen. The user confirmed all three values.
 
 ## 7. API
 
@@ -400,7 +398,7 @@ export type HoursField =
 `shared/hours.ts` serves the form and the Worker: `checkUsualHours`, `checkNewDatedChange(input, limits?)`, `isLocalDate` (a real date, so not 30 February), `formatDate`, `formatTime`, `monthGrid`. The reason is cleaned with `cleanName` from `shared/catalogue.ts`.
 
 - The form passes `{ today, lastDate }`, to mark dates at once. The Worker does not: it leaves that to the database, which has the only clock that counts.
-- Past the limit: "Choose a date within the next two years." (new wording)
+- Past the limit: "Choose a date within the next two years." (new wording; UI 6.2 has none)
 - `requestKey` must be a UUID, otherwise `bad_request`.
 
 | The browser may | Only the server may |
@@ -415,7 +413,7 @@ export type HoursField =
 - After a save, the screen takes the returned object and reads the shown month again.
 - The usual hours form keeps the version it was opened with until "Reload". It must never pick up a newer one by itself, or stale detection stops working.
 - UI 6.3 changes: with the key, "Check the list of changes if you edit this before trying again." is no longer needed.
-- UI 8 needs a text for `out_of_date`, and UI 6.2 one for `already_added`.
+- UI 8 needs the text for `out_of_date`, and UI 6.2 the one for `already_added` (both in section 4), and UI 6.1 the hint of R23. The UI/UX Designer adds them.
 
 ## 11. Tests on `casa-test`
 
@@ -465,17 +463,17 @@ It holds the spa's real menu, one shared settings row and perhaps real closures.
 | 7 | Browser tests with stand-ins | frontend-dev | `tests/e2e/standin/` | 6 |
 | 8 | Reviews, then QA | tech-lead, security-reviewer, qa-tester | Nothing | 3, 4, 7 |
 
-Tasks 3 and 4 run in parallel with 5 to 7. The catalogue branch should be finished first, because both change the menu, the API client and the clean-up. `package.json` does not change. The push asks the user first.
+Tasks 3 and 4 run in parallel with 5 to 7. `package.json` does not change. The push asks the user first.
 
-**Rehearse in one rolled-back transaction on `casa-test` before the push.** All of these are **Unconfirmed**. Keep it short: the new tables point at `app.profiles`, which briefly holds up new sign-ups.
+**Rehearse in one rolled-back transaction on `casa-test` before the push.** The in-memory trial passed items 1, 2, 3 and 6 and the core of 4; on Supabase's own version they are **Unconfirmed**. Keep it short: the new tables point at `app.profiles`, which briefly holds up new sign-ups.
 
 | # | Try | If it fails |
 | --- | --- | --- |
 | 1 | `time '24:00'` is stored, prints as `24:00:00`, and date plus it is the next midnight | Store minutes from 0 to 1440 instead |
 | 2 | The exclusion constraint is accepted without an extension, and treats "no last date" as endless | Keep only the check under the lock |
 | 3 | `range_agg`, `-` and `isempty` on multiranges give AC-18 to AC-22. Needs PostgreSQL 14 or later | Cut the blocks in a loop |
-| 4 | Every function and refusal, for each role | Correct the files |
-| 5 | `open_days` for 42 days and for 730 days, with 1,000 changes. Aim for under 50 ms and 500 ms | Add an index on the dates |
+| 4 | Every function and refusal, for each role. Not tried at all yet: `save_usual_hours`, `check_part_closure`, the two JSON answers and the thin `api` functions | Correct the files |
+| 5 | `open_days` for 42 days and for 730 days, with 1,000 changes. The trial took 33 ms and 373 ms. Aim for under 50 ms and 500 ms | Add an index on the dates |
 | 6 | The history trigger on delete, with the right person | Stop. Repeats depend on it |
 
 **After the push:** the data API turns `"24:00"` into `time` and passes on `PT422` as 422. If not, send the times as text and convert them in the function.
@@ -525,17 +523,16 @@ They call one new helper, `app.require_visits_fit(p_from date, p_to date)`: ever
 | Homepage | Its own function for visitors: usual hours, open times and the reason on closed dates. Never ids, people or the history |
 | Other settings | New columns on `app.settings` |
 
+- **The 15 minute gap acts as 30,** because visits start on the hour or half hour (R8). Raise this when booking is planned.
+
 ## 15. Requirements to correct
+
+The Project Manager can settle these. None changes the design.
 
 | # | Point | Suggested |
 | --- | --- | --- |
-| 1 | Section 8: ending an open-ended closure and then adding a new one leaves today open for a moment. With online booking, someone could book in that moment | **Add the new closure first, then end the old one.** Closures may overlap, so there is no gap. Change the text now |
+| 1 | Section 8: ending an open-ended closure and then adding a new one leaves today open for a moment. With online booking, someone could book in that moment | **Add the new closure first, then end the old one.** Closures may overlap, so there is no gap |
 | 2 | The same swap for special hours cannot avoid the gap, because they may not overlap | Accept now. Consider "Change last day" with booking |
-| 3 | A3 and "History of past usual hours" say old values are not kept | Change them if the owner accepts section 5 |
-| 4 | R19 and AC-30 know only "someone else" | Add the two other cases of section 4 |
+| 3 | A1 (gap "starts at 0"), A3 ("old values are not kept") and the answer to Q3 are out of date | Match them to R8 and R25 |
+| 4 | R19 and AC-30 know only "someone else" | Add `out_of_date` from section 4 |
 | 5 | AC-12: "closing at 1:00 AM is refused" holds only because opening is later. With opening at 12:00 AM it is a valid one-hour day | Add "with opening at 1:00 PM" |
-
-## 16. Questions for the owner
-
-1. May the app keep a record of every change to the hours: what, who and when? Suggested: yes. It has no screen.
-2. Is "at most two years ahead" right for closures and special days? Suggested: yes. "Until further notice" stays possible.

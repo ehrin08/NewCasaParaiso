@@ -205,6 +205,7 @@ Under the sentence, not announced: "Reason shown to customers: {reason}" once ty
 | Type | None | "Choose a type of change." (P) |
 | First date | Empty or incomplete | "Choose the first date." (P) |
 | First date | Before today | "Choose today or a later date." |
+| First date, last date | More than two years ahead (R21) | "Choose a date within the next two years." |
 | Last date | Empty or incomplete | "Choose the last date." |
 | Last date | Before the first | "The last date cannot be before the first date." |
 | Start time | None | "Choose a start time." (P) |
@@ -227,6 +228,8 @@ Check dates on blur and submit, not on each keystroke. FDN 2.1 applies otherwise
 | Saved | Main page, calendar on the month of the first date, toast "Change added." (P), focus the `h1` |
 | Save failed | FDN 2.2 alert. Values kept |
 | Answer lost | "We could not confirm that this was saved. Check your connection, then try again." and "Check the list of changes if you edit this before trying again." (P) |
+| Added already, then edited (`already_added`) | The first save worked but its answer was lost, and the person changed the values and pressed again. Alert: "This change was already added, before you edited it. Check the list, and end or remove it if it is wrong." with button "Go to opening hours". Nothing is added or altered |
+| Part-day closure where the spa is closed anyway (R23) | Once the dates and times are valid the form asks the server. If it closes nothing, the summary adds "The spa is already closed at that time." Adding stays allowed. If the question fails, nothing shows |
 
 **No duplicates (AC-32):** while pending, further presses do nothing. Pressing "Add change" again with the same values after a lost answer makes one change only.
 
@@ -255,7 +258,9 @@ CAT 5 dialog. Focus starts on "Keep change". Escape and "Keep change" close it, 
 
 | Refused | Title | Message | Buttons |
 | --- | --- | --- | --- |
-| Stale (AC-30), or already over | "Nothing was changed" | "Someone else changed this. Reload and check before saving again." | "Reload", "Close" |
+| No longer as shown, but nobody else did it, for example because midnight passed (`out_of_date`) | "Nothing was changed" | "This change is no longer as shown. Reload and check." | "Reload", "Close" |
+| The person's own End or Remove had already worked after a lost answer | | Counts as success: the usual toast | |
+| Stale (AC-30): someone else did it | "Nothing was changed" | "Someone else changed this. Reload and check before saving again." | "Reload", "Close" |
 | Answer lost | "Not confirmed" | "We could not confirm that this was done. Check your connection, then try again." | "Try again", "Close" |
 | Other server failure | "Nothing was changed" | FDN 2.2 text | "Try again", "Close" |
 
@@ -389,14 +394,6 @@ Reason          [ New Year's Day        ]  Customers will see this on closed dat
 | AC-32 | 6.3 |
 | AC-33 | 1, 4.2, 10 |
 
-## 14. Gaps found
+## 14. Gaps
 
-| # | Gap | What this spec does | Who |
-| --- | --- | --- | --- |
-| 1 | R15 gives no reason when part closures together close a whole day | Shows all their reasons | Owner |
-| 2 | A part closure outside the hours is saved with no effect | Day shows as open, the list still shows the change, no warning | Owner |
-| 3 | Repeating End or Remove after a lost answer would be refused as "Someone else changed this", though it was this person | Both buttons reload the data. Better if the repeat counts as success | Tech Lead |
-| 4 | AC-32 needs the server to recognise a repeated Add. Edited values after a lost answer can make a second change | Warns the person to check the list | Tech Lead |
-| 5 | R3 says calendars start on Sunday; the native date picker follows the device | Our calendar is Sunday first; the picker is left to the device | Owner |
-| 6 | No limit on how far ahead a date may be | None set | Tech Lead |
-| 7 | Reason and cleaning gap have no visible effect until booking or the homepage exists | The hints describe what they are for | Owner |
+Settled on 2026-12-26 in the [requirements](../requirements/hours-and-schedules.md) (R21 to R24) and [0005](../decisions/0005-opening-hours-design.md). Left as they are: the native date picker follows the device and may not start on Sunday, and the reason and cleaning gap have no visible effect until booking or the homepage exists.
