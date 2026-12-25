@@ -1,0 +1,2 @@
+# Runs on Linux in cloud sessions, so it must keep Linux line endings on Windows too.
+scripts/cloud-setup.sh text eol=lf

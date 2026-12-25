@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "casa-paraiso",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-10",
+  "send_metrics": false,
+  "assets": {
+    // Reloading any app address serves the app page.
+    "not_found_handling": "single-page-application",
+    // API addresses reach the Worker, even when typed into the browser.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}

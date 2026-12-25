@@ -1,0 +1,98 @@
+/* Tokens: screen spec section 1. No style attributes anywhere (security policy). */
+:root {
+  --bg: #f5f0e7;
+  --paper: #fffcf7;
+  --ink: #232620;
+  --muted: #67675f;
+  --cacao: #7a3e14;
+  --palm: #4f6a4e;
+  --palm-dark: #334736;
+  --palm-tint: #e8f2e5;
+  --brass-light: #d4af73;
+  --border: #dcd2c2;
+  --field-edge: #8a8071;
+  --photo-shade: #22150c;
+  --danger-text: #852e28;
+  --danger-bg: #ffe3de;
+  --danger-edge: #a92d23;
+  --success-text: #20482b;
+  --success-bg: #e2f1dd;
+  --info-text: #234761;
+  --info-bg: #e0effa;
+  --card: var(--paper);
+  --body-font: 'Nunito Sans', system-ui, sans-serif;
+  --head-font: 'Belleza', 'Nunito Sans', sans-serif;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --soft: cubic-bezier(0.45, 0.05, 0.3, 1);
+  color-scheme: light;
+  caret-color: var(--palm);
+  accent-color: var(--palm);
+}
+
+/* Staff pages (everyone except customers). */
+.staff {
+  --bg: #f6f6f3;
+  --paper: #ffffff;
+  --muted: #5f6059;
+  --border: #ddddd6;
+  --head-font: var(--body-font);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-color: var(--field-edge) var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--body-font);
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--palm);
+  color: #fff;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--head-font);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--cacao);
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cacao);
+  outline-offset: 3px;
+}
+
+/* Headings, alerts and <main> take focus from the app, not from Tab. */
+h1[tabindex='-1']:focus,
+main[tabindex='-1']:focus,
+.alert:focus {
+  outline: none;
+}

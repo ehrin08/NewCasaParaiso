@@ -50,7 +50,7 @@ Agents load their skills automatically from the `skills:` list in their agent fi
 | DevOps + Docs | `supabase`, `workers-best-practices`, `verification-before-completion` |
 | PM, as needed | `verification-before-completion`, `obsidian-markdown`, `systematic-debugging` for small fixes, `engineering:deploy-checklist` before launch |
 
-The Supabase, Hono and Workers skills are in `.claude/skills/`. The others are in the user's personal skills folder, so they are missing on other computers.
+The skills the agents use are in `.claude/skills/`. The PM's `obsidian-markdown` and `engineering:deploy-checklist` are not, so they are missing on other computers.
 
 This file, `docs/decisions/` and the brief win over any skill. In particular:
 
@@ -91,13 +91,26 @@ Decided by the user on 2026-12-22: React, Vite and TypeScript; Hono on Cloudflar
 - Develop and test against the hosted `casa-test` project, with made-up data only. Run database tests one at a time and clean up after them.
 - Change the database only through hand-written migration files. Push to `casa-test` first, then `casa-prod`.
 - Never reset `casa-prod`. Ask the user before resetting `casa-test`.
-- `casa-test` exists (Singapore, no tables yet). `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
+- `casa-test` exists (Singapore). The three foundation migrations were pushed on 2026-12-23, so never edit those files; add new ones. It holds seven shared made-up accounts from `npm run accounts:test`. `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
 - Ask the user before every deployment, test included. Do not set up automatic deploys.
 
 ## Decisions
 
 Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It settles conflicts in the handover, adds rules for the single VIP Room, the cleaning gap, therapist privacy and staff invitations, and lists what is still open. Nail services are in `docs/requirements/nail-services.md`.
 
-## Before building
+## Building
 
-Write no app code until the user has approved the first round of work. Add the build, test and lint commands here when the project is scaffolded.
+Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass.
+
+| Command | Does |
+|---|---|
+| `npm ci` | Install the locked packages |
+| `npm run dev` | App and API on `http://localhost:5173` |
+| `npm run build`, `npm run preview` | Build, then serve the build on `http://localhost:4173` |
+| `npm run lint`, `npm run typecheck` | Check the code |
+| `npm test` | Unit and API tests. No network or keys |
+| `npm run test:e2e:standin` | Browser tests in Edge on ports 4173 and 4174. All outside services are faked. No keys |
+| `npm run test:e2e`, `npm run test:db` | Browser and database tests against `casa-test`. They need the local key files. One at a time. No email is sent |
+| `npm run check:secrets` | Check staged files for secrets. The PM runs it before every commit |
+
+`package.json` and `shared/api.ts` change only through the PM.

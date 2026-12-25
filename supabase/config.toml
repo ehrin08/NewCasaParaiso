@@ -1,0 +1,4 @@
+# Only what the CLI needs to push migrations to casa-test (npm run db:push names the project).
+# No secrets and no local stack: Docker is not used. Auth and API settings are made in the
+# dashboard (docs/decisions/0003-foundation-and-sign-in-design.md, section 12).
+project_id = "casa-paraiso"
