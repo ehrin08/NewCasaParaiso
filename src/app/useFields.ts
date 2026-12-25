@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { FieldErrors } from '../auth/validation.ts';
 import { afterBlur, afterChange } from './field-rules.ts';
@@ -14,7 +14,7 @@ export function useFields<Field extends string>(
 ) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
-  const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
+  const inputs = useRef<Partial<Record<Field, HTMLElement | null>>>({});
   const presses = useRef<ReturnType<typeof createPressGate>>(null);
   /** The values as drawn, for a message that is shown later. */
   const latest = useRef(values);
@@ -38,6 +38,7 @@ export function useFields<Field extends string>(
 
   return {
     values,
+    errors,
     set(field: Field, value: string) {
       setValues((all) => ({ ...all, [field]: value }));
     },
@@ -47,10 +48,11 @@ export function useFields<Field extends string>(
         name: field,
         value: values[field],
         error: errors[field] ?? null,
-        ref: (input: HTMLInputElement | null) => {
+        /** Also for a textarea, a select or the first box of a group. */
+        ref: (input: HTMLElement | null) => {
           inputs.current[field] = input;
         },
-        onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        onChange: (event: { target: { value: string } }) => {
           const next = { ...values, [field]: event.target.value };
           setValues(next);
           setErrors((current) => afterChange(current, next, validate));
@@ -62,6 +64,22 @@ export function useFields<Field extends string>(
           );
         },
       };
+    },
+    /** As `set`, for several fields at once, and marked fields are checked again. */
+    update(changes: Partial<Record<Field, string>>) {
+      const next = { ...values, ...changes };
+      setValues(next);
+      setErrors((current) => afterChange(current, next, validate));
+    },
+    /** Fills the form afresh and removes every message. */
+    load(next: Record<Field, string>) {
+      presses.current?.drop();
+      latest.current = next;
+      setValues(next);
+      setErrors({});
+    },
+    focus(field: Field) {
+      inputs.current[field]?.focus();
     },
     /** Empties every field and removes every message. */
     clear() {

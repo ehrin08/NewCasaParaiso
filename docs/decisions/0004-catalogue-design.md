@@ -1,7 +1,7 @@
 # 0004: Catalogue design
 
-- **Status:** Draft, not approved by the user. Accepted by the Project Manager, and the security review of the design found no blocker; its findings are included. To be approved together with the requirements and the screen spec
-- **Waits for the owner's yes:** price history (section 5)
+- **Status:** Approved by the user on 2026-12-25, together with the requirements and the screen spec. The security review of the design found no blocker; its findings are included
+- **Price history (section 5):** the user said yes on 2026-12-25. The user confirmed today's prices (B1) the same day
 - **Date:** 2026-12-25
 - **Builds:** [requirements](../requirements/catalogue.md) ("R1", "C-1", "B1") and [screen spec](../design/catalogue.md) ("UI n")
 - **Follows:** [0001](0001-stack.md), [0002](0002-pre-build-decisions.md) and [0003](0003-foundation-and-sign-in-design.md). Everything not mentioned here stays as in 0003
@@ -18,7 +18,7 @@
 | Money | Whole centavos everywhere outside the database |
 | Stale edits | A version number on each item |
 | Starting list | A migration that adds only what is missing, all or nothing |
-| Price history | Designed as one separate migration. **Waits for the owner's yes** |
+| Price history | One separate migration. Approved on 2026-12-25 |
 | New items | Start off, and are switched on from the list |
 | Unsaved changes | The browser's own warning only. No blocking inside the app |
 | New packages | None |
@@ -89,7 +89,7 @@ create index service_included_addons_addon on app.service_included_addons (addon
 **Text checks,** the same on both item tables:
 
 ```sql
-check (name ~ '\S'),
+check (name ~ '[^\s\u00A0\u2007\u202F]'),
 check (name !~ '[\u0001-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF]'),
 check (description !~ '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF]')
 ```
@@ -294,7 +294,7 @@ New files only. The first three are pushed and never edited.
 | --- | --- | --- |
 | 4 | `catalogue_tables` | Tables, triggers, `bump_version`, row-level security, revokes |
 | 5 | `catalogue_functions` | Functions, revokes, grants |
-| 6 | `catalogue_history` | Price history (section 5). **Only with the owner's yes** |
+| 6 | `catalogue_history` | Price history (section 5). Approved |
 | 7 | `catalogue_starting_list` | Section 4 of the requirements |
 
 Below, "the starting list file" means number 7. History comes before it, so that the first prices are recorded too. If the owner says no, number 6 is simply not made and nothing else changes.
@@ -358,7 +358,7 @@ Create the files with `npx supabase migration new <name>`, which touches only lo
 
 ## 5. Price history
 
-**Ready to build, but waits for the owner's yes.** It cannot be filled in later, so it starts with the first item or has a gap.
+**Approved on 2026-12-25.** It cannot be filled in later, so it starts with the first item or has a gap.
 
 ```sql
 create table app.catalogue_changes (
@@ -738,6 +738,7 @@ Keep A open for under 2 seconds, or B gives up. One more test keeps A open for o
 - **A stolen or old token:** the account and role are read from the database on every call, so switching an administrator off counts at once.
 - **Text from people** is stored as typed and shown as text by React. Never use `dangerouslySetInnerHTML`. The content security policy is the second guard. The later public page must follow the same rule. **Emails and exports do not get this for free:** escape names in HTML emails, and in spreadsheet exports stop a name starting with `=`, `+`, `-` or `@` from running as a formula.
 - **Error answers** can now carry names of packages and add-ons. They come only from functions that have already accepted the person as an administrator.
+- **Search text stays in the address,** and so in the browser history of a shared device. Fine for services. Never do this for a customer search.
 - **The Worker still holds no secret key.**
 - **Who changed a price** is recorded only if the owner says yes to section 5. Without it, the version shows that something changed, not who did it.
 - Saves have no limit per person. Only the owner and administrators get past the role check, and nothing here costs money or sends anything.
@@ -762,6 +763,8 @@ Keep A open for under 2 seconds, or B gives up. One more test keeps A open for o
 - If a mistake is found after a push, fix it with a new file.
 
 ## 14. Risks, and what to try first
+
+**Rehearsed on `casa-test` on 2026-12-25,** in transactions that were rolled back: files 4 to 7 run without error; every save function works for an administrator; every refusal in section 3 arrives with its reason and names; reception, therapist and customer are refused everywhere; the history records each change with the right person; names that only look empty are refused (item 5), and "Baños" gives `banos` (item 4). Not covered: the data API and the Worker (items 1, 2, 6 to 8) and two saves at once (item 3).
 
 **Try first,** straight after migrations 4 and 5 are on `casa-test`.
 

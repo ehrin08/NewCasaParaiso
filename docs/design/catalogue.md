@@ -1,6 +1,6 @@
 # Screen spec: Services and add-ons (admin)
 
-- **Status:** Draft, not approved. To be approved together with the requirements.
+- **Status:** Approved by the user on 2026-12-25, including the wording marked (P).
 - **Date:** 2026-12-25
 - **Requirements:** [catalogue](../requirements/catalogue.md). "C-n" and "R-n" refer to it.
 - **Builds on:** [foundation and sign-in spec](foundation-and-sign-in.md), "FDN" below. Tokens, parts, form rules, staff shell and error pages are reused and not repeated here.
@@ -105,7 +105,7 @@ A `<ul>`, one white card (18 px radius) per item, 12 px apart. Render the table 
 | Loading (first) | Shell, section switch and `h1`; loading pill after 300 ms. No filters, rows or empty text yet. Later filter changes keep the old rows until the new ones arrive |
 | Empty (no items at all) | Empty state: "No services yet" / "No add-ons yet", sentence "Add the first one." (P), the add button. No filters or count |
 | No results | Filters stay. Empty state: "No services found" / "No add-ons found", sentence "Try another search or filter." (P), button "Clear filters" (the one by the filters is then hidden, so there is one only) |
-| Load failure | Error alert "We could not complete that request." then "Reference code: {code}" (or, offline, "Check your connection, then try again."), and button "Try again" (P). Never the empty state. Request limit: FDN 2.2 text |
+| Load failure | When only the catalogue fails to load (with no connection at all, the usual 503 page shows instead): error alert "We could not complete that request." then "Reference code: {code}" (or, offline, "Check your connection, then try again."), and button "Try again" (P). Never the empty state. Request limit: FDN 2.2 text |
 | Saved | Toast (section 6) |
 
 ## 4. Forms
@@ -211,7 +211,8 @@ Buttons are on the list rows and cards only, so there is one way to do it and an
 | Switch on a package with a switched-off included add-on | same | "Switch on {add-on names} first, or remove it from this service." (P) | "Edit service"; "Close" |
 | Switch off an add-on in a switched-on package (C-25) | "{name} cannot be switched off" | "It is included in: {package names}. Remove it from them, or switch them off, first." (P) | "Go to services"; "Close" |
 | Stale | "{name} was not changed" | "Someone else changed this item. Reload it and check before saving again." | "Reload" (reloads the list, focus that row); "Close" |
-| Other failure | same | FDN 2.2 text | "Try again"; "Close" |
+| Answer lost (no connection, or no answer in time) | "{name}" | "We could not confirm that {name} was changed. Check your connection, then try again." | "Try again"; "Close" |
+| Other failure the server answered | "{name} was not changed" | FDN 2.2 text | "Try again"; "Close" |
 
 ## 6. Saved, signed out, leaving
 

@@ -1,6 +1,7 @@
 // Once per run (decision 0003, section 11): the guard, a build that really is for
 // casa-test, the shared run lock, and the shared accounts. Afterwards it removes whatever
-// this run's accounts left behind.
+// this run's accounts left behind, removes made-up catalogue items, and fails if the real
+// menu is not as it was.
 import { readFileSync } from 'node:fs';
 import {
   adminClient,
@@ -14,6 +15,7 @@ import { freeRunLock, takeRunLock } from '../../scripts/lib/run-lock.ts';
 import { Failed } from '../../scripts/lib/safe.ts';
 import { testAccountPassword } from '../../scripts/lib/test-password.ts';
 import { parseSupabaseOrigin } from '../../shared/security-headers.ts';
+import { assertSameMenu, databaseTime, realMenu, removeItems } from './casa-catalogue.ts';
 import { newRunId, openDb, reach, RUN_ID } from './casa-test.ts';
 
 export default async function globalSetup() {
@@ -29,7 +31,10 @@ export default async function globalSetup() {
   // The lock lives as long as this connection.
   const db = await openDb();
   await takeRunLock(db);
+  // Items before accounts: a history row points at the profile that made it.
+  await removeItems(db, { startedAt: await databaseTime(db) });
   await reach('removing old leftovers', () => removeLeftovers(db, admin));
+  const menu = await realMenu(db);
 
   const { rows } = await reach('reading the shared accounts', () =>
     db.query('select email, role, is_active from app.profiles where email = any($1)', [
@@ -53,6 +58,8 @@ export default async function globalSetup() {
     // Each test removes its own. This catches a test that was stopped before it could.
     const cleaner = await openDb();
     try {
+      // The run lock is still held, so every made-up item there is may go.
+      await removeItems(cleaner, { startedAt: await databaseTime(cleaner) });
       const left = await reach('looking for leftovers', () =>
         cleaner.query('select id from auth.users where email like $1', [`t-${run}%`]),
       );
@@ -60,9 +67,13 @@ export default async function globalSetup() {
         await reach('removing a leftover', () => removeById(cleaner, admin, String(id), true));
       }
     } finally {
-      await cleaner.end();
-      await freeRunLock(db).catch(() => {});
-      await db.end().catch(() => {});
+      try {
+        assertSameMenu(menu, await realMenu(cleaner));
+      } finally {
+        await cleaner.end();
+        await freeRunLock(db).catch(() => {});
+        await db.end().catch(() => {});
+      }
     }
   };
 }

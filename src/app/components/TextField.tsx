@@ -1,4 +1,5 @@
 import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react';
+import { FieldError } from './FieldError.tsx';
 
 export type TextFieldProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -23,8 +24,13 @@ export function TextField({
   ref,
   type = 'text',
   suffix,
+  lead,
   ...input
-}: TextFieldProps & { suffix?: ReactNode }) {
+}: TextFieldProps & {
+  suffix?: ReactNode;
+  /** Shown inside the input at the left, such as a currency sign. Not read out. */
+  lead?: string;
+}) {
   const made = useId();
   const inputId = id ?? made;
   const helpId = `${inputId}-help`;
@@ -39,7 +45,16 @@ export function TextField({
           {help}
         </p>
       )}
-      <div className={suffix ? 'control control-with-suffix' : 'control'}>
+      <div
+        className={['control', suffix && 'control-with-suffix', lead && 'control-with-lead']
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {lead && (
+          <span className="lead-sign" aria-hidden="true">
+            {lead}
+          </span>
+        )}
         <input
           {...input}
           ref={ref}
@@ -51,14 +66,7 @@ export function TextField({
         />
         {suffix}
       </div>
-      {error && (
-        <p className="error" id={errorId}>
-          <span className="mark" aria-hidden="true">
-            !
-          </span>
-          {error}
-        </p>
-      )}
+      <FieldError id={errorId} error={error} />
     </div>
   );
 }

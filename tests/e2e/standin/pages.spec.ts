@@ -33,13 +33,15 @@ for (const role of Object.keys(LABELS) as Role[]) {
     await signIn(page, person(role));
     const own = ROLE_HOME[role];
     const nav = page.getByRole('navigation', { name: 'Main' });
-    const link = own === 'appointments' ? 'My appointments' : 'Today';
+    // The owner and administrators also have "Services" (catalogue, C-14).
+    const links =
+      own === 'appointments' ? ['My appointments'] : own === 'admin' ? ['Today', 'Services'] : ['Today'];
 
     await expect(heading(page, HEADINGS[own])).toBeVisible();
     await expect(page.getByText(LINES[own], { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Nothing to show yet' })).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveText([link]);
-    await expect(nav.getByRole('link')).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link')).toHaveText(links);
+    await expect(nav.getByRole('link', { name: links[0] })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText(`Sample ${role}`)).toBeVisible();
     await expect(page.getByRole('banner').getByText(LABELS[role], { exact: true })).toBeVisible();
 
@@ -48,7 +50,7 @@ for (const role of Object.keys(LABELS) as Role[]) {
       await page.goto(path);
       await expect(heading(page, 'You do not have access to this page.'), home).toBeFocused();
       await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-      await expect(nav.getByRole('link')).toHaveText([link]);
+      await expect(nav.getByRole('link')).toHaveText(links);
     }
     await page.getByRole('link', { name: 'Go to my home page' }).click();
     await expect(heading(page, HEADINGS[own])).toBeVisible();

@@ -1,19 +1,13 @@
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useState } from 'react';
 import { NavLink } from 'react-router';
 import type { Home, MeResponse } from '../../../shared/api.ts';
-import { HOMES, ROLE_HOME } from '../../../shared/roles.ts';
+import { ROLE_HOME } from '../../../shared/roles.ts';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../components/Button.tsx';
 import { SkipLink } from '../components/SkipLink.tsx';
-import { HOME_PAGES, isStaff, ROLE_LABELS } from '../roles.ts';
+import { HOME_PAGES, isStaff, menuLinks, ROLE_LABELS } from '../roles.ts';
 import { BUSINESS_NAME } from '../text.ts';
-
-const wide = () => window.matchMedia('(min-width: 768px)');
-function watchWidth(changed: () => void) {
-  const query = wide();
-  query.addEventListener('change', changed);
-  return () => query.removeEventListener('change', changed);
-}
+import { useMediaQuery } from '../useMediaQuery.ts';
 
 function Person({ person }: { person: MeResponse }) {
   const { actions } = useAuth();
@@ -58,13 +52,18 @@ export function SignedInShell({
   children: ReactNode;
 }) {
   // The order in the page matches the order on screen at both widths, for Tab.
-  const oneRow = useSyncExternalStore(watchWidth, () => wide().matches);
+  const oneRow = useMediaQuery('(min-width: 768px)');
   const ownHome: Home = person ? ROLE_HOME[person.role] : (home ?? 'appointments');
   const staff = person ? isStaff(person.role) : HOME_PAGES[ownHome].staff;
 
   const menu = (
     <nav aria-label="Main">
-      <NavLink to={HOMES[ownHome].path}>{HOME_PAGES[ownHome].navLabel}</NavLink>
+      {menuLinks(ownHome, person?.role).map((link) => (
+        // "end" on a home page, or "Today" would stay current on the pages under it.
+        <NavLink key={link.to} to={link.to} end={link.to !== '/admin/services'}>
+          {link.label}
+        </NavLink>
+      ))}
     </nav>
   );
 

@@ -8,7 +8,19 @@ export interface Bindings {
   SUPABASE_PUBLISHABLE_KEY?: string;
 }
 
-export type ApiResult = { ok: true; data: unknown } | { ok: false; code: ErrorCode };
+/** `names` come only with the two refusals that are about particular items. */
+export type ApiResult =
+  { ok: true; data: unknown } | { ok: false; code: ErrorCode; names?: string[] };
+
+export type ApiFunction =
+  | 'health'
+  | 'get_me'
+  | 'get_home'
+  | 'get_admin_catalogue'
+  | 'save_service'
+  | 'save_addon'
+  | 'set_service_active'
+  | 'set_addon_active';
 
 const TIME_LIMIT_MS = 5000;
 
@@ -24,8 +36,8 @@ function readSettings(env: Bindings) {
 
 export async function callApiFunction(
   env: Bindings,
-  name: 'health' | 'get_me' | 'get_home',
-  args: Record<string, string> = {},
+  name: ApiFunction,
+  args: Record<string, unknown> = {},
   token?: string,
 ): Promise<ApiResult> {
   const settings = readSettings(env);
@@ -68,10 +80,44 @@ export async function callApiFunction(
   }
 
   if (status === 200 && data !== undefined) return { ok: true, data };
-  return { ok: false, code: errorCode(status, data) };
+  return { ok: false, ...refusal(status, data) };
 }
 
 const REFUSALS = ['account_inactive', 'email_unverified', 'no_profile'] as const;
+
+// Why a save was refused: design 0004, section 6. The last two carry names in `hint`.
+const SAVE_REFUSALS = ['name_taken', 'stale', 'length_missing'] as const;
+const NAMED_REFUSALS = ['addon_in_use', 'addon_unavailable'] as const;
+
+/** A JSON list of texts, or null. */
+function readNames(hint: unknown): string[] | null {
+  if (typeof hint !== 'string') return null;
+  let names: unknown;
+  try {
+    names = JSON.parse(hint);
+  } catch {
+    return null;
+  }
+  return Array.isArray(names) && names.every((name) => typeof name === 'string') ? names : null;
+}
+
+function refusal(status: number, body: unknown): { code: ErrorCode; names?: string[] } {
+  const error = (typeof body === 'object' && body !== null ? body : {}) as {
+    code?: unknown;
+    details?: unknown;
+    hint?: unknown;
+  };
+  // Our own functions' refusals only. Any other 409 means the Worker and the database
+  // disagree, which is our fault.
+  if (status === 409 && error.code === 'PT409') {
+    const reason = SAVE_REFUSALS.find((item) => item === error.details);
+    if (reason) return { code: reason };
+    const named = NAMED_REFUSALS.find((item) => item === error.details);
+    const names = named && readNames(error.hint);
+    return named && names ? { code: named, names } : { code: 'internal' };
+  }
+  return { code: errorCode(status, body) };
+}
 
 function errorCode(status: number, body: unknown): ErrorCode {
   const error = (typeof body === 'object' && body !== null ? body : {}) as {
@@ -86,6 +132,8 @@ function errorCode(status: number, body: unknown): ErrorCode {
   // Only our own functions' "not found". A missing function is also 404, and is our fault.
   if (status === 404 && error.code === 'PT404') return 'not_found';
   if (status === 429) return 'rate_limited';
+  // The wait for the catalogue lock ran out. Nothing was written.
+  if (status === 500 && error.code === '55P03') return 'unavailable';
   // A 500 carrying the database API's error code is a fault in the request's handling.
   // Any other 5xx comes from the gateway in front of it.
   if (status === 500 && typeof error.code === 'string') return 'internal';

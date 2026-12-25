@@ -30,3 +30,20 @@ export function get(path: string, token: string | null = TOKEN, env: object = EN
   const headers: Record<string, string> = token === null ? {} : { Authorization: `Bearer ${token}` };
   return app.request(path, { headers }, env);
 }
+
+/** A request with a body. Text is sent as it is; anything else as JSON. */
+export function send(
+  method: string,
+  path: string,
+  body: unknown,
+  { token = TOKEN, type = 'application/json', env = ENV as object, headers = {} } = {},
+) {
+  const all: Record<string, string> = { ...headers };
+  if (token) all.Authorization = `Bearer ${token}`;
+  if (type) all['Content-Type'] = type;
+  const sent =
+    body === undefined || typeof body === 'string' || body instanceof Uint8Array
+      ? body
+      : JSON.stringify(body);
+  return app.request(path, { method, headers: all, body: sent as BodyInit | undefined }, env);
+}

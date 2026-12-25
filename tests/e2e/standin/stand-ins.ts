@@ -8,6 +8,7 @@
 import { type BrowserContext, expect, type Page, type Route, test as base } from '@playwright/test';
 import type { ErrorCode, Home, Role } from '../../../shared/api.ts';
 import { HOMES, ROLE_HOME } from '../../../shared/roles.ts';
+import { CatalogueStandIn } from './catalogue-data.ts';
 import { APP_OFF, APP_ON, SUPABASE_URL } from './env.ts';
 
 export const PASSWORD = 'correct-horse-battery';
@@ -67,6 +68,8 @@ export class World {
   /** Every request to Supabase Auth, oldest first. */
   authCalls: { call: AuthCall; body: Record<string, unknown> }[] = [];
   apiCalls: string[] = [];
+  /** The services and add-ons, and what was asked of them. */
+  catalogue = new CatalogueStandIn();
   /** Where the app sent the browser to start Google sign-in. */
   authorizeUrls: URL[] = [];
   authFaults: Partial<Record<AuthCall, Fault>> = {};
@@ -271,6 +274,10 @@ export class World {
 
     const { name, role } = account;
     if (url.pathname === '/api/me') return route.fulfill({ json: { name, role } });
+    if (url.pathname.startsWith('/api/admin/')) {
+      if (role !== 'admin' && role !== 'super_admin') return refuse(403, 'forbidden');
+      return this.catalogue.handle(route, url.pathname);
+    }
     const home = url.pathname.replace('/api/home/', '') as Home;
     if (!(home in HOMES)) return refuse(404, 'not_found');
     if (!HOMES[home].roles.includes(role)) return refuse(403, 'forbidden');

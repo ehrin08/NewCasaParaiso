@@ -11,6 +11,7 @@ import '@fontsource/nunito-sans/latin-700.css';
 import './styles/base.css';
 import './styles/parts.css';
 import './styles/shells.css';
+import './styles/catalogue.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

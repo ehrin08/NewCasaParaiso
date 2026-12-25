@@ -91,7 +91,7 @@ Decided by the user on 2026-12-22: React, Vite and TypeScript; Hono on Cloudflar
 - Develop and test against the hosted `casa-test` project, with made-up data only. Run database tests one at a time and clean up after them.
 - Change the database only through hand-written migration files. Push to `casa-test` first, then `casa-prod`.
 - Never reset `casa-prod`. Ask the user before resetting `casa-test`.
-- `casa-test` exists (Singapore). The three foundation migrations were pushed on 2026-12-23, so never edit those files; add new ones. It holds seven shared made-up accounts from `npm run accounts:test`. `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
+- `casa-test` exists (Singapore). All seven migrations are pushed (foundation on 2026-12-23, catalogue on 2026-12-25 and 26), so never edit those files; add new ones. It holds the spa's real menu and seven shared made-up accounts from `npm run accounts:test`. `casa-prod` does not exist yet. Never touch the account's other project, "ehrin08's Project".
 - Ask the user before every deployment, test included. Do not set up automatic deploys.
 
 ## Decisions
@@ -100,7 +100,7 @@ Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It 
 
 ## Building
 
-Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass.
+Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass. The catalogue (services, packages, add-ons) was approved on 2026-12-25: `docs/requirements/catalogue.md`, `docs/design/catalogue.md` and `docs/decisions/0004-catalogue-design.md`. The user confirmed its starting prices the same day.
 
 | Command | Does |
 |---|---|

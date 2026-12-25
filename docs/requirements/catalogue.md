@@ -1,6 +1,6 @@
 # Catalogue: services, packages and add-ons
 
-- **Status:** Draft, not approved. Nobody builds before the owner says yes.
+- **Status:** Approved by the user on 2026-12-25, with the suggested answers: price changes are recorded, new items start off, foot spa, manicure and pedicure earn no commission, and the front desk gets no price list yet. The user confirmed today's prices (B1) the same day. Nail lengths (N1, N2) stay open and those items stay off.
 - **Date:** 2026-12-25
 - **Phase:** first slice of handover phases 2 and 3.
 
@@ -81,9 +81,9 @@ All five earn commission (A: D2 and NAIL name only nail items as earning none; t
 | --- | --- | --- | --- | --- | --- | --- |
 | GAIA TOUCH | `gaia-touch` | ₱499.00 | 60 | None | No | Price: P-MAS, SEED. Length: P-MAS. Agreed. P-OLD shows an older ₱449 |
 | TETHYS FLOW | `tethys-flow` | ₱649.00 | 60 | Ventosa, Hot Compress | No | Price: P-MAS, SEED. Length: P-MAS. Included: D2. P-OLD shows ₱599 |
-| HESTIA WARMTH | `hestia-warmth` | ₱749.00 | 90 | Ventosa, Hot Compress, Hot Stone | No | Price: SEED, PRI (old live site, 5 December 2026). Length: SEED, P-OLD. Included: D2. P-OLD shows ₱699. **No April 2026 poster; confirm (B1)** |
-| AURORA BREEZE | `aurora-breeze` | ₱849.00 | 120 | Ventosa, Hot Compress, Hot Stone | **Yes** | Price: SEED, PRI (old live site). Length: SEED, P-OLD. Included and VIP: D2. P-OLD shows ₱799. **No April 2026 poster; confirm (B1)** |
-| 30-Minute Back Massage | `back-massage` | ₱299.00 | 30 | None | No | Price: P-MAS, SEED, PRI. Length: P-MAS. **Conflict: P-FOOT, same date, shows ₱249.00 (B1)** |
+| HESTIA WARMTH | `hestia-warmth` | ₱749.00 | 90 | Ventosa, Hot Compress, Hot Stone | No | Price: SEED, PRI (old live site, 5 December 2026). Length: SEED, P-OLD. Included: D2. P-OLD shows ₱699. No April 2026 poster. Confirmed by the user, 2026-12-25 |
+| AURORA BREEZE | `aurora-breeze` | ₱849.00 | 120 | Ventosa, Hot Compress, Hot Stone | **Yes** | Price: SEED, PRI (old live site). Length: SEED, P-OLD. Included and VIP: D2. P-OLD shows ₱799. No April 2026 poster. Confirmed by the user, 2026-12-25 |
+| 30-Minute Back Massage | `back-massage` | ₱299.00 | 30 | None | No | Price: P-MAS, SEED, PRI. Length: P-MAS. P-FOOT, same date, shows ₱249.00. The user confirmed ₱299.00 on 2026-12-25 |
 
 Descriptions (A: the TETHYS FLOW and HESTIA WARMTH wording comes from L4, because the old "add-on options" wording is wrong under D2):
 
@@ -316,7 +316,7 @@ One admin area called **Services**, with two lists: **Services** and **Add-ons**
 
 | # | Question | Suggested answer |
 | --- | --- | --- |
-| B1 | Are these today's prices: GAIA TOUCH ₱499, TETHYS FLOW ₱649, HESTIA WARMTH ₱749, AURORA BREEZE ₱849, 30-Minute Back Massage ₱299 (alone or as an extra), other massage add-ons ₱200? One April 2026 poster shows the back massage at ₱249 | Yes, with the back massage at ₱299 (the massage poster of the same day and the old site agree) |
+| B1 | Are these today's prices: GAIA TOUCH ₱499, TETHYS FLOW ₱649, HESTIA WARMTH ₱749, AURORA BREEZE ₱849, 30-Minute Back Massage ₱299 (alone or as an extra), other massage add-ons ₱200? One April 2026 poster shows the back massage at ₱249 | Yes, with the back massage at ₱299 (the massage poster of the same day and the old site agree). **Answered 2026-12-25: yes, all of them are right** |
 
 ### Does not block building
 
