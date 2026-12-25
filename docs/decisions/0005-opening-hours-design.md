@@ -1,6 +1,6 @@
 # 0005: Opening hours design
 
-- **Status:** Accepted by the Project Manager; plan approved by the user on 2026-12-26. Security check of the design to follow
+- **Status:** Accepted by the Project Manager; plan approved by the user on 2026-12-26. Security check of the design done the same day; its findings are included
 - **Date:** 2026-12-26
 - **Builds:** part 1 of [hours and schedules](../requirements/hours-and-schedules.md) ("R1", "AC-1") and its [screen spec](../design/opening-hours.md) ("UI n")
 - **Follows:** [0002](0002-pre-build-decisions.md), [0003](0003-foundation-and-sign-in-design.md) and [0004](0004-catalogue-design.md). What is not mentioned here works as in 0004: closed tables, thin `api` functions over `app` functions, role check, lock, role check again, request checks, error shape, clean-up
@@ -122,7 +122,12 @@ $$;
 
 create function app.open_days(p_from date, p_to date)
 returns table (day date, state text, hours tstzmultirange, reasons text[])
-language sql stable security invoker set search_path = '' as $$
+language plpgsql stable security invoker set search_path = '' as $$
+begin
+  if (p_to - p_from <= 800) is not true then        -- null dates too
+    raise exception 'Range too long.' using errcode = '22023';
+  end if;
+  return query
   select d.day,
          case when isempty(o.hours) then 'closed'
               when cut.blocks is not null then 'part_closed'
@@ -158,12 +163,14 @@ language sql stable security invoker set search_path = '' as $$
                 else tstzmultirange(base.hours) - coalesce(cut.blocks, '{}'::tstzmultirange)
            end as hours) o
   order by d.day;
+end;
 $$;
 ```
 
 - **Part-day closures that together close the whole day** give `closed`, with all their reasons, oldest first.
 - A block outside the open hours changes neither the state nor the reasons.
 - **Why a multirange:** cutting is `-`, joining is `+`, and "this whole visit fits" is one test: `tstzrange(starts, ends) <@ hours`. It is false when the visit spans a gap. Booking and the roster need exactly these.
+- **At most 800 days,** more than two years and small enough to stay quick. A null or infinite date is refused too.
 - **Cost:** a few reads of a very small table per day. A month should take milliseconds; section 13 measures it. No index on the dates until that says otherwise.
 - No settings row would give no days, never "open". Only a migration could cause that. The reading functions treat it as an error.
 
@@ -197,15 +204,24 @@ All four saves return the same object as `get_opening_hours`, so the Worker and 
 
 ```sql
 -- after role check, lock, role check
-select r.* into v_mine from app.operating_hour_rules r where r.request_key = p_request_key;
+-- The history, not the rule: it still knows a change that was ended or removed.
+select h.* into v_log from app.hours_history h
+ where h.action = 'insert' and h.rule_id is not null
+   and h.details ->> 'request_key' = p_request_key::text;
 if found then
-  if (v_mine.created_by, v_mine.type, v_mine.starts_on, v_mine.ends_on,
-      v_mine.start_time, v_mine.end_time, v_mine.reason)
-     is not distinct from
-     (auth.uid(), p_type, p_starts_on, p_ends_on, p_start_time, p_end_time, v_reason) then
-    return app.opening_hours_json();         -- a repeat: already done
+  v_first := jsonb_populate_record(null::app.operating_hour_rules, v_log.details);
+  if (v_log.changed_by = auth.uid()) is not true    -- null counts as someone else
+     or (v_first.type, v_first.starts_on, v_first.ends_on,
+         v_first.start_time, v_first.end_time, v_first.reason)
+        is distinct from
+        (p_type, p_starts_on, p_ends_on, p_start_time, p_end_time, v_reason) then
+    raise exception 'Already added.' using errcode = 'PT409', detail = 'already_added';
   end if;
-  raise exception 'Already added.' using errcode = 'PT409', detail = 'already_added';
+  if not exists (select 1 from app.operating_hour_rules r
+                 where r.id = v_log.rule_id and r.ends_on is not distinct from p_ends_on) then
+    raise exception 'No longer as shown.' using errcode = 'PT409', detail = 'out_of_date';
+  end if;
+  return app.opening_hours_json();           -- a repeat: already done
 end if;
 
 if p_starts_on < v_today then
@@ -235,6 +251,7 @@ end if;
 | Presses "Add change" again, same values | Success, one change |
 | Edits the values, presses again, and the first had **not** been saved | Success, with the new values |
 | Edits the values, presses again, and the first **had** been saved | Alert: "This change was already added, before you edited it. Check the list, and end or remove it if it is wrong." with the button "Go to opening hours". Nothing is added or altered |
+| Presses again, but the change has since been ended or removed | `out_of_date`, with the button "Go to opening hours". Nothing is added |
 | Leaves the form and opens it again | A new key. The list on the way shows the first change |
 
 Comparing values without a key was rejected: it misses edited values, and would refuse a second person's honest entry.
@@ -255,17 +272,31 @@ if not found then perform app.require_own_repeat(p_id, 'delete'); end if;
 | Found | Result |
 | --- | --- |
 | Made by this person | Success. The wanted state is already there |
-| Made by someone else | `stale`: "Someone else changed this..." |
+| Made by someone else, or by nobody (`changed_by` is null) | `stale`: "Someone else changed this..." |
 | None | `out_of_date`: "This change is no longer as shown. Reload and check." For example, it ended by itself, or midnight passed and a "Remove" should now be an "End" |
 
 - Two separate functions, not one that picks: after midnight, a confirmed "Remove" must not quietly become an "End".
 - Rules have no version. Ending is the only edit, so the row's own state says everything.
 
-**Usual hours** use the version, as in 0004. One addition for the same lost-answer case: if the stored version is exactly one higher, the stored values equal the sent ones, and the latest settings row in the history is by this person, it is a repeat and succeeds.
+**Usual hours** use the version, as in 0004. One addition for the same lost-answer case. It is a repeat, and succeeds, when all of these hold:
+
+- the stored version is exactly one higher. Compare `v_old.version - 1 = p_version`: adding one to the sent number can overflow;
+- the stored values equal the sent ones;
+- the latest settings row in the history has the **stored version** in `details`, and is by this person.
 
 ### A part-day closure when the spa is already closed
 
-**The server works this out,** because only `open_days` knows special hours and closures. `check_part_closure` looks for a day in the range whose open time meets the block. For "until further notice" it looks up to the day after `lastDate`: no change starts or ends later, so every later day is like that one. That is at most about 730 days.
+**The server works this out,** because only `open_days` knows special hours and closures. `check_part_closure` looks for a day in the range whose open time meets the block. For "until further notice" it looks up to the day after `lastDate`: no change starts or ends later, so every later day is like that one.
+
+Anyone signed in can call it directly, so straight after the role check, before `open_days`, it refuses with `PT422`:
+
+| Case | `detail` |
+| --- | --- |
+| First date null; either date infinite; last date before the first; a time null; end not after start | `wrong_range` |
+| First date before today | `past_date` |
+| First or last date after `v_last` | `first_too_far`, `last_too_far` |
+
+So it never reads more than about 732 days. Its cost is judged on all of them: do not count on `exists` stopping early. `get_opening_days` refuses a null, infinite or out-of-range month (2026 to 2099) with `wrong_range` too.
 
 The form asks once its dates and times are valid. If the answer is no, the summary adds "The spa is already closed at that time." It is only a hint: adding stays allowed, and if the question fails the form says nothing and does not wait.
 
@@ -275,7 +306,7 @@ One row for each change of the usual hours or gap, with the whole row as saved, 
 
 **Dated changes are recorded in the same table.** R24 needs it: a removed change is gone, and only the history can tell this person's repeat from someone else's removal.
 
-It has no screen, and no function returns, changes or deletes it. Limits: removing a change does not remove its reason from the history, so nobody should type private or health details there. Customers will see the reason anyway.
+It has no screen, and no function returns, changes or deletes it. Limits: removing a change does not remove its reason from the history, and no screen can. **Reasons stay for good,** so nobody should type private or health details there. The form and the Remove dialog say so (UI spec).
 
 ## 6. Migrations and starting data
 
@@ -304,15 +335,15 @@ Loading again never overwrites an edited value (AC-1). No dated changes are load
 | `POST /api/admin/hours/changes/:id/end` | `{}` | 200 `OpeningHours` |
 | `POST /api/admin/hours/changes/:id/remove` | `{}` | 200 `OpeningHours` |
 
-- All dated changes come in one read, and the browser pages them. Expect a few dozen a year. Page on the server if it reaches hundreds.
+- All dated changes come in one read, and the browser pages them. Expect a few dozen a year. Page on the server if it reaches hundreds. No limit on their number is enforced: only trusted people can add them. A limit would need its own error code, so add one only if it is ever needed.
 - Remove is a `POST` with `{}`, so every writing request keeps the same checks. No `DELETE` support is added.
-- A wrong `month`, date or time in an address gives 400. Our screens never send one. A past month gives no days.
+- A wrong `month`, date or time in an address gives 400. Our screens never send one. If the database refuses one of the two reads with `PT422`, that is also 400 `bad_request`, never `invalid`. A past month gives no days.
 
 | Status | `code` | When |
 | --- | --- | --- |
 | 422 | `invalid` with `fields` | Worker checks. Also the database's `past_date`, `first_too_far` and `last_too_far`, which the Worker turns into the message on the right field |
 | 409 | `stale` | Someone else changed it |
-| 409 | `out_of_date` | No longer as shown, but nobody else did it |
+| 409 | `out_of_date` | No longer as shown, but nobody else did it. Also a repeated Add whose change has since been ended or removed |
 | 409 | `hours_overlap` | Special hours already cover one of the dates |
 | 409 | `already_added` | Same form, already saved with other values |
 
@@ -399,6 +430,17 @@ export type HoursField =
 
 - The form passes `{ today, lastDate }`, to mark dates at once. The Worker does not: it leaves that to the database, which has the only clock that counts.
 - Past the limit: "Choose a date within the next two years." (new wording; UI 6.2 has none)
+- **Strict patterns on the whole text, before the database is called,** in bodies and addresses. PostgreSQL would also accept words such as `today`, `now` and `infinity`.
+
+| Value | Pattern, and then |
+| --- | --- |
+| Date | `^20\d\d-(0[1-9]\|1[0-2])-(0[1-9]\|[12]\d\|3[01])$`, year 2026 to 2099, and a real date |
+| Month | `^20\d\d-(0[1-9]\|1[0-2])$`, same years |
+| Start time | `^([01]\d\|2[0-3]):(00\|30)$` |
+| End time | As a start, or `24:00`. `00:00` is refused |
+
+(`\|` is only how this table writes `|`.)
+
 - `requestKey` must be a UUID, otherwise `bad_request`.
 
 | The browser may | Only the server may |
@@ -419,13 +461,21 @@ export type HoursField =
 
 It holds the spa's real menu, one shared settings row and perhaps real closures.
 
-1. **The settings row is never really changed.** Every successful save of it runs in a transaction that is rolled back. Even saving the same values would raise the version. Through the Worker only refusals are tested: a wrong version proves that the call, the time types and the refusal work, and writes nothing.
+1. **The settings row is never really changed.** Every successful save of it runs in a transaction that is rolled back. Even saving the same values would raise the version. Through the Worker only refusals are tested: the test sends the **stored values** with version 2147483647. That proves the call, the time types and the refusal. If the check were ever broken, the real values would still stand.
 2. **Rules, roles, dates and `open_days`** are tested in rolled-back transactions, with rows placed around today. That covers started, over and open-ended changes.
-3. **Rows that are really saved** exist only to test the Worker, a real commit and two sessions. Their reason starts `t-<run>-<n>`. They are part-day closures from 12:00 AM to 12:30 AM, outside the opening hours, so they change nothing:
-   - for Add and Remove, about 23 months ahead;
-   - for End, one row that started yesterday, put in by the test's own login. Before it commits, the test compares `open_days` for the affected dates with and without it, and stops if they differ.
-4. **One exception:** the race for special hours needs one real special-hours day about 23 months ahead, removed at once. The test first checks that the date is free, and otherwise fails with a clear message.
-5. **Clean-up** in a new `scripts/lib/hours-cleanup.ts`, like the catalogue's: under the hours lock, by the reason pattern and the time made. It deletes the history rows (found by the reason in `details`), then the changes. It runs before accounts are removed and at the start of the next run, so a crash leaves at most rows that change nothing, until then.
+3. **Rows that are really saved** exist only to test the Worker, a real commit and two sessions. Their reason starts `t-<run>-<n>`. They are part-day closures from 12:00 AM to 12:30 AM:
+   - for Add and Remove, one day about 23 months ahead;
+   - for End, a row that started yesterday and whose **last day is today**, never open-ended, put in by the test's own login.
+   - **Before every one,** compare `open_days` for its dates with and without the row, in a transaction, and stop if they differ. For the End row, hold the hours lock from this check to the commit.
+4. **The race for special hours** needs one real special-hours day about 23 months ahead, removed at once. It uses the **current usual hours, read under the lock**, so the open times stay the same. The test first checks that nothing else covers the date, and otherwise fails with a clear message.
+5. **Clean-up** in a new `scripts/lib/hours-cleanup.ts`. It refuses to start inside an open transaction, as the catalogue's does. Then, in **one transaction under the hours lock**:
+   1. Select the test changes by the reason pattern and the time made, and the history rows by the test reason in `details`.
+   2. **Stop, and delete nothing,** unless every `created_by`, in the changes and in `details`, is a profile with an `@casa-test.invalid` address.
+   3. Delete the changes by id. This fires the history trigger, which adds "delete" rows.
+   4. Only now delete the history: by those ids, and by the test reason in `details`, which also finds changes that a test already removed.
+   5. Check that neither table holds any of them. Otherwise roll back and fail.
+
+   It runs before accounts are removed, and at the start of the next run. A crash can leave rows until then, but none that alter the open times as they were when saved. A leftover special-hours day does show as "special", and would keep its times if the usual hours were changed meanwhile.
 6. **Fingerprint:** the settings row with its version, and every rule and history row that is not a test's, compared before and after each saving file and each browser run.
 
 | Test | Type |
@@ -433,7 +483,11 @@ It holds the spa's real menu, one shared settings row and perhaps real closures.
 | Every refused role gets the same `PT403` from all seven functions, whatever the id or values | Database |
 | Constraints directly: 1:15 PM, 3:00:20 PM, end `00:00`, `infinity`, `closed` with times, 256 characters, second special hours | Database |
 | A repeat by the same person succeeds, and by another gives `stale`, for End, Remove and usual hours | Database |
-| Same key with same values, and with other values | Database, API |
+| Same key: same person and values; other values; another person; ended since; removed since. Only the first succeeds, and none adds a row | Database |
+| `check_part_closure` called directly: null, `infinity` and `-infinity` in each date, yesterday, past the limit, last before first, end not after start, null times. All refused | Database |
+| `open_days`: first and last date 801 days apart is refused, 800 is not | Database |
+| `today`, `infinity`, `13:00+08`, a line break at the end, and the years 2025 and 2100 are refused before the database is called | Unit, API |
+| Clean-up order, the open-transaction guard, and a stop when a row is by a real person | Unit |
 | AC-18 to AC-22, blocks that close the whole day, block outside the hours | Database |
 | Two sessions: same special dates at once, same change ended at once. The wait ends after 3 seconds | Database |
 | Device in Los Angeles and in Auckland (AC-27) | Browser, stand-ins |
@@ -448,7 +502,8 @@ It holds the spa's real menu, one shared settings row and perhaps real closures.
 - `request_key` is no secret and gives no access. It is compared together with the person.
 - `created_by` and `changed_by` come from the token, never from the request.
 - The history holds ids, not names. No function returns it.
-- The log keeps route patterns only: no dates, reasons or query text.
+- Our own log keeps route patterns only. Cloudflare's logs may hold the full address, with the dates in it. That is harmless, but **never put a reason in an address**.
+- A reason can start with `=`, `+`, `-` or `@`. A later spreadsheet export must stop it from running as a formula (0004, section 12).
 
 ## 13. Build order, risks and rehearsal
 
@@ -473,7 +528,7 @@ Tasks 3 and 4 run in parallel with 5 to 7. `package.json` does not change. The p
 | 2 | The exclusion constraint is accepted without an extension, and treats "no last date" as endless | Keep only the check under the lock |
 | 3 | `range_agg`, `-` and `isempty` on multiranges give AC-18 to AC-22. Needs PostgreSQL 14 or later | Cut the blocks in a loop |
 | 4 | Every function and refusal, for each role. Not tried at all yet: `save_usual_hours`, `check_part_closure`, the two JSON answers and the thin `api` functions | Correct the files |
-| 5 | `open_days` for 42 days and for 730 days, with 1,000 changes. The trial took 33 ms and 373 ms. Aim for under 50 ms and 500 ms | Add an index on the dates |
+| 5 | `open_days` for 42 days and for 731 days, with 100 and with 1,000 changes. The in-memory trial, which is slower than a real server, took about 20 and 400 ms with 100, and about 100 ms and 1 to 2 seconds with 1,000. Aim for under 50 and 500 ms with 100 | An index on the dates hardly helped in the trial. Write the range out in `open_days` instead of calling `manila_range`, whose own `search_path` makes each call slow |
 | 6 | The history trigger on delete, with the right person | Stop. Repeats depend on it |
 
 **After the push:** the data API turns `"24:00"` into `time` and passes on `PT422` as 422. If not, send the times as text and convert them in the function.
@@ -495,6 +550,8 @@ perform set_config('lock_timeout', '3s', true);
 perform pg_advisory_xact_lock_shared(724013);   -- app.share_hours_lock()
 ```
 
+- **In this order:** role check, shared lock, role check again. The account may have been switched off during the wait.
+- **Never take the exclusive lock while holding the shared one.** Two requests doing that would block each other.
 - Bookings do not hold each other up. An hours change waits for the bookings in progress, and new ones wait for it.
 - **Order:** hours lock first, then the handover's order: customer, appointment, reward, therapists and the rest. Hours changes take no row locks, so the two cannot block each other in a circle.
 - This replaces "lock all therapists" for hours changes in the [handover](../handover/03-rules/rosters-and-operating-hours.md). It is simpler, and also covers a therapist added during the change. Roster changes still lock therapists. If one ever needs the hours lock too, it takes that first.
@@ -522,6 +579,8 @@ They call one new helper, `app.require_visits_fit(p_from date, p_to date)`: ever
 | Roster, "My shifts" | `hours` combined with shifts by `*`, `+` and `-` |
 | Homepage | Its own function for visitors: usual hours, open times and the reason on closed dates. Never ids, people or the history |
 | Other settings | New columns on `app.settings` |
+
+- **Functions that customers or visitors can call need their own short date limit** before they call `open_days`, for example one month. Its 800 days are for administrators.
 
 - **The 15 minute gap acts as 30,** because visits start on the hour or half hour (R8). Raise this when booking is planned.
 

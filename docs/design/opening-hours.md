@@ -169,7 +169,7 @@ One column, in this order. Nothing is chosen at first except "That day only".
 | 4 | "Last date" | `input type="date"`, `min` the first date | The date in full words | "Until a date" |
 | 5 | "Opening time" (special) or "Closed from" (part) | select, starts at "Choose a time" | | Not for Closed |
 | 6 | "Closing time" (special) or "Closed until" (part) | select, starts at "Choose a time" | "Midnight is the latest." | Not for Closed |
-| 7 | "Reason" | text, one line | "Customers will see this on closed dates." | Always |
+| 7 | "Reason" | text, one line | "Customers will see this on closed dates. Do not include names or health details. A record is kept even if you remove the change." | Always |
 | 8 | "What will happen" | Summary box, not a field | | Always |
 
 Then primary "Add change", pending "Adding..." (P), and "Cancel".
@@ -251,7 +251,7 @@ CAT 5 dialog. Focus starts on "Keep change". Escape and "Keep change" close it, 
 | | End | Remove |
 | --- | --- | --- |
 | Title | "End this change?" | "Remove this change?" |
-| Message | "{Type}, from {first date}: {reason}. Its last day becomes {yesterday}, so it stops applying today. It stays in the list." | "{Type}, {when}: {reason}. It will be deleted and will no longer affect those dates." |
+| Message | "{Type}, from {first date}: {reason}. Its last day becomes {yesterday}, so it stops applying today. It stays in the list." | "{Type}, {when}: {reason}. It will be taken off the list and calendar, and will no longer affect those dates." |
 | Main button | "End change", pending "Ending..." | "Remove change", pending "Removing..." |
 
 **Success:** close; toast "Change ended." or "Change removed."; refresh calendar and list; focus the count line (the empty state title if no changes remain).
