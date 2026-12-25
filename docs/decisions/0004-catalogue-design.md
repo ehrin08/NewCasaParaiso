@@ -89,7 +89,7 @@ create index service_included_addons_addon on app.service_included_addons (addon
 **Text checks,** the same on both item tables:
 
 ```sql
-check (name ~ '\S'),
+check (name ~ '[^\s\u00A0\u2007\u202F]'),
 check (name !~ '[\u0001-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF]'),
 check (description !~ '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF]')
 ```
@@ -762,6 +762,8 @@ Keep A open for under 2 seconds, or B gives up. One more test keeps A open for o
 - If a mistake is found after a push, fix it with a new file.
 
 ## 14. Risks, and what to try first
+
+**Rehearsed on `casa-test` on 2026-12-25,** in transactions that were rolled back: files 4 to 7 run without error; every save function works for an administrator; every refusal in section 3 arrives with its reason and names; reception, therapist and customer are refused everywhere; the history records each change with the right person; names that only look empty are refused (item 5), and "Baños" gives `banos` (item 4). Not covered: the data API and the Worker (items 1, 2, 6 to 8) and two saves at once (item 3).
 
 **Try first,** straight after migrations 4 and 5 are on `casa-test`.
 

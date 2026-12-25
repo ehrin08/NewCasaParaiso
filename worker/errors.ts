@@ -33,6 +33,13 @@ export const ROUTES = {
   health: '/api/health',
   me: '/api/me',
   home: '/api/home/:home',
+  catalogue: '/api/admin/catalogue',
+  services: '/api/admin/services',
+  service: '/api/admin/services/:id',
+  serviceActive: '/api/admin/services/:id/active',
+  addons: '/api/admin/addons',
+  addon: '/api/admin/addons/:id',
+  addonActive: '/api/admin/addons/:id/active',
 } as const;
 
 // Capital letters and digits without look-alikes (no 0, O, 1, I). 32 of them,
@@ -44,7 +51,11 @@ function newReference(): string {
   return Array.from(bytes, (byte) => REFERENCE_ALPHABET[byte % REFERENCE_ALPHABET.length]).join('');
 }
 
-export function errorResponse(c: Context, code: ErrorCode) {
+export function errorResponse(
+  c: Context,
+  code: ErrorCode,
+  extra?: Pick<ApiError['error'], 'fields' | 'names'>,
+) {
   const { status, message } = ERRORS[code];
   const reference = newReference();
   // Only a known route pattern is logged, never the address: it can carry personal data.
@@ -53,6 +64,6 @@ export function errorResponse(c: Context, code: ErrorCode) {
   console.log(
     JSON.stringify({ reference, time: new Date().toISOString(), route, status, code }),
   );
-  const body: ApiError = { error: { code, message, reference } };
+  const body: ApiError = { error: { code, message, reference, ...extra } };
   return c.json(body, status, { 'X-Reference-Code': reference });
 }

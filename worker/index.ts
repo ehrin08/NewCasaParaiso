@@ -1,10 +1,12 @@
 // The API: design 0003, section 3. The Worker holds no secret key and decides nothing
 // about roles. The database functions check the token, the account and the role.
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import type { HealthResponse, Home, HomeResponse, MeResponse, Role } from '../shared/api.ts';
 import { HOMES, ROLE_HOME } from '../shared/roles.ts';
 import { API_HEADERS } from '../shared/security-headers.ts';
+import { catalogueRoutes } from './catalogue.ts';
 import { errorResponse, ROUTES } from './errors.ts';
+import { bearerToken } from './request.ts';
 import { callApiFunction, type Bindings } from './supabase.ts';
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -13,11 +15,6 @@ app.use('*', async (c, next) => {
   await next();
   for (const [name, value] of Object.entries(API_HEADERS)) c.res.headers.set(name, value);
 });
-
-/** The token of an `Authorization: Bearer` header, if it has the characters a token may have. */
-function bearerToken(c: Context): string | undefined {
-  return /^Bearer +([A-Za-z0-9._~+/-]+=*)$/i.exec(c.req.header('Authorization') ?? '')?.[1];
-}
 
 /** The name and role from a database answer, or null if it is not what was promised. */
 function readPerson(data: unknown): MeResponse | null {
@@ -65,6 +62,8 @@ app.get(ROUTES.home, async (c) => {
   const home = readHome(result.data, asked);
   return home ? c.json(home) : errorResponse(c, 'internal');
 });
+
+catalogueRoutes(app);
 
 app.notFound((c) => errorResponse(c, 'not_found'));
 
