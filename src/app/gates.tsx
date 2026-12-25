@@ -116,7 +116,7 @@ export function GuestRoutes() {
 }
 
 /** Shows `children` to a signed-in person only. */
-function Protected({ children, signedOut }: { children: ReactNode; signedOut: ReactNode }) {
+export function Protected({ children, signedOut }: { children: ReactNode; signedOut: ReactNode }) {
   const { state } = useAuth();
   const [wasSignedIn, setWasSignedIn] = useState(false);
   if (state.status === 'signed_in' && !wasSignedIn) setWasSignedIn(true);
@@ -133,7 +133,7 @@ function Protected({ children, signedOut }: { children: ReactNode; signedOut: Re
 }
 
 /** 403 inside the shell, which needs the name and role from another request. */
-function Forbidden({ reference }: { reference: string }) {
+export function Forbidden({ reference }: { reference: string }) {
   const { api } = useAuth();
   const answer = useAnswer(api.getMe);
   if (!answer) return <FirstLoad />;

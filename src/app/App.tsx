@@ -9,6 +9,7 @@ import { GoogleCallbackPage } from '../pages/GoogleCallbackPage.tsx';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage.tsx';
 import { SignInPage } from '../pages/SignInPage.tsx';
 import { SignUpPage } from '../pages/SignUpPage.tsx';
+import { SERVICE_ROUTES, ServicesRoute } from '../pages/services/ServicesRoute.tsx';
 import { ToastProvider } from './components/ToastProvider.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { GuestRoutes, HomeRoute, NotFoundRoute, RootRoute } from './gates.tsx';
@@ -36,6 +37,9 @@ export function App() {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               {(Object.keys(HOMES) as Home[]).map((home) => (
                 <Route key={home} path={HOMES[home].path} element={<HomeRoute home={home} />} />
+              ))}
+              {SERVICE_ROUTES.map(({ path, ...view }) => (
+                <Route key={path} path={path} element={<ServicesRoute {...view} />} />
               ))}
               <Route path="*" element={<NotFoundRoute />} />
             </Routes>
