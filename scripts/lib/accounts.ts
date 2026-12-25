@@ -98,7 +98,8 @@ async function hasTables(db: Queryable): Promise<boolean> {
   return rows[0]?.present === true;
 }
 
-async function removeById(db: Queryable, admin: AdminClient, id: string, tables: boolean) {
+/** One account by id, whatever its address. The caller has made sure it may go. */
+export async function removeById(db: Queryable, admin: AdminClient, id: string, tables: boolean) {
   if (tables) {
     // Records, then profile, then sign-in (design 0003, section 2, problem 7).
     await db.query('delete from app.therapists where user_id = $1', [id]);
@@ -217,45 +218,51 @@ export async function ensureSharedSignIns(
 
 /** Sets role, active flag and records. No commit of its own. Writes only what differs. */
 export async function applySharedStates(db: Queryable): Promise<void> {
-  for (const account of SHARED_ACCOUNTS) {
-    const email = sharedEmail(account.key);
+  for (const account of SHARED_ACCOUNTS) await applyState(db, sharedEmail(account.key), account);
+}
+
+/** The same for one account, by its lower-case email. No commit of its own. */
+export async function applyState(
+  db: Queryable,
+  email: string,
+  account: Pick<SharedAccount, 'role' | 'active'>,
+): Promise<void> {
+  await db.query(
+    'update app.profiles set is_active = $2 where lower(email) = $1 and is_active is distinct from $2',
+    [email, account.active],
+  );
+
+  if (account.role === 'super_admin') {
+    const { rows } = await db.query('select role from app.profiles where lower(email) = $1', [email]);
+    if (rows[0]?.role !== 'super_admin' && (await promoteToSuperAdmin(db, email)) !== 1) {
+      throw new Failed('The owner test account could not be made the super admin.');
+    }
+  } else {
     await db.query(
-      'update app.profiles set is_active = $2 where lower(email) = $1 and is_active is distinct from $2',
-      [email, account.active],
+      'update app.profiles set role = $2 where lower(email) = $1 and role is distinct from $2',
+      [email, account.role],
     );
+  }
 
-    if (account.role === 'super_admin') {
-      const { rows } = await db.query('select role from app.profiles where lower(email) = $1', [email]);
-      if (rows[0]?.role !== 'super_admin' && (await promoteToSuperAdmin(db, email)) !== 1) {
-        throw new Failed('The owner test account could not be made the super admin.');
-      }
-    } else {
-      await db.query(
-        'update app.profiles set role = $2 where lower(email) = $1 and role is distinct from $2',
-        [email, account.role],
-      );
-    }
-
-    const own = 'select id from app.profiles where lower(email) = $1';
-    if (account.role === 'customer') {
-      await db.query(
-        `insert into app.customers (user_id) ${own}
-         on conflict (user_id) do update set deleted_at = null
-         where app.customers.deleted_at is not null`,
-        [email],
-      );
-    } else {
-      await db.query(`delete from app.customers where user_id in (${own})`, [email]);
-    }
-    if (account.role === 'therapist') {
-      await db.query(
-        `insert into app.therapists (user_id) ${own}
-         on conflict (user_id) do update set deleted_at = null, is_bookable = true
-         where app.therapists.deleted_at is not null or not app.therapists.is_bookable`,
-        [email],
-      );
-    } else {
-      await db.query(`delete from app.therapists where user_id in (${own})`, [email]);
-    }
+  const own = 'select id from app.profiles where lower(email) = $1';
+  if (account.role === 'customer') {
+    await db.query(
+      `insert into app.customers (user_id) ${own}
+       on conflict (user_id) do update set deleted_at = null
+       where app.customers.deleted_at is not null`,
+      [email],
+    );
+  } else {
+    await db.query(`delete from app.customers where user_id in (${own})`, [email]);
+  }
+  if (account.role === 'therapist') {
+    await db.query(
+      `insert into app.therapists (user_id) ${own}
+       on conflict (user_id) do update set deleted_at = null, is_bookable = true
+       where app.therapists.deleted_at is not null or not app.therapists.is_bookable`,
+      [email],
+    );
+  } else {
+    await db.query(`delete from app.therapists where user_id in (${own})`, [email]);
   }
 }
