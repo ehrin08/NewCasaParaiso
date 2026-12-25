@@ -1,7 +1,7 @@
 # 0004: Catalogue design
 
-- **Status:** Draft, not approved by the user. Accepted by the Project Manager, and the security review of the design found no blocker; its findings are included. To be approved together with the requirements and the screen spec
-- **Waits for the owner's yes:** price history (section 5)
+- **Status:** Approved by the user on 2026-12-25, together with the requirements and the screen spec. The security review of the design found no blocker; its findings are included
+- **Price history (section 5):** the user said yes on 2026-12-25. **Still open:** today's prices (B1), before the starting list is pushed
 - **Date:** 2026-12-25
 - **Builds:** [requirements](../requirements/catalogue.md) ("R1", "C-1", "B1") and [screen spec](../design/catalogue.md) ("UI n")
 - **Follows:** [0001](0001-stack.md), [0002](0002-pre-build-decisions.md) and [0003](0003-foundation-and-sign-in-design.md). Everything not mentioned here stays as in 0003
@@ -18,7 +18,7 @@
 | Money | Whole centavos everywhere outside the database |
 | Stale edits | A version number on each item |
 | Starting list | A migration that adds only what is missing, all or nothing |
-| Price history | Designed as one separate migration. **Waits for the owner's yes** |
+| Price history | One separate migration. Approved on 2026-12-25 |
 | New items | Start off, and are switched on from the list |
 | Unsaved changes | The browser's own warning only. No blocking inside the app |
 | New packages | None |
@@ -294,7 +294,7 @@ New files only. The first three are pushed and never edited.
 | --- | --- | --- |
 | 4 | `catalogue_tables` | Tables, triggers, `bump_version`, row-level security, revokes |
 | 5 | `catalogue_functions` | Functions, revokes, grants |
-| 6 | `catalogue_history` | Price history (section 5). **Only with the owner's yes** |
+| 6 | `catalogue_history` | Price history (section 5). Approved |
 | 7 | `catalogue_starting_list` | Section 4 of the requirements |
 
 Below, "the starting list file" means number 7. History comes before it, so that the first prices are recorded too. If the owner says no, number 6 is simply not made and nothing else changes.
@@ -358,7 +358,7 @@ Create the files with `npx supabase migration new <name>`, which touches only lo
 
 ## 5. Price history
 
-**Ready to build, but waits for the owner's yes.** It cannot be filled in later, so it starts with the first item or has a gap.
+**Approved on 2026-12-25.** It cannot be filled in later, so it starts with the first item or has a gap.
 
 ```sql
 create table app.catalogue_changes (

@@ -16,6 +16,17 @@ const ERRORS = {
   rate_limited: { status: 429, message: 'Too many requests were sent.' },
   internal: { status: 500, message: 'We could not complete that request.' },
   unavailable: { status: 503, message: 'This service is not available right now.' },
+  // Only from requests that write: design 0004, section 6.
+  bad_request: { status: 400, message: 'We could not read that request.' },
+  invalid: { status: 422, message: 'Check the marked fields.' },
+  name_taken: { status: 409, message: 'This name is already used.' },
+  stale: {
+    status: 409,
+    message: 'Someone else changed this item. Reload it and check before saving again.',
+  },
+  length_missing: { status: 409, message: 'Set the length before switching this on.' },
+  addon_in_use: { status: 409, message: 'This add-on is included in a package.' },
+  addon_unavailable: { status: 409, message: 'An included add-on is not available.' },
 } as const satisfies Record<ErrorCode, { status: number; message: string }>;
 
 export const ROUTES = {

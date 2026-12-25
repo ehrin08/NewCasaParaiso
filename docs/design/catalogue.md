@@ -1,6 +1,6 @@
 # Screen spec: Services and add-ons (admin)
 
-- **Status:** Draft, not approved. To be approved together with the requirements.
+- **Status:** Approved by the user on 2026-12-25, including the wording marked (P).
 - **Date:** 2026-12-25
 - **Requirements:** [catalogue](../requirements/catalogue.md). "C-n" and "R-n" refer to it.
 - **Builds on:** [foundation and sign-in spec](foundation-and-sign-in.md), "FDN" below. Tokens, parts, form rules, staff shell and error pages are reused and not repeated here.

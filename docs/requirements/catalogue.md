@@ -1,6 +1,6 @@
 # Catalogue: services, packages and add-ons
 
-- **Status:** Draft, not approved. Nobody builds before the owner says yes.
+- **Status:** Approved by the user on 2026-12-25, with the suggested answers: price changes are recorded, new items start off, foot spa, manicure and pedicure earn no commission, and the front desk gets no price list yet. **B1, today's prices, is still to be confirmed** before the starting list is pushed. Nail lengths (N1, N2) stay open and those items stay off.
 - **Date:** 2026-12-25
 - **Phase:** first slice of handover phases 2 and 3.
 

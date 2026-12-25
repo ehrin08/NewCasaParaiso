@@ -25,6 +25,13 @@ const MESSAGES: Record<ErrorCode, string> = {
   rate_limited: 'Too many requests were sent.',
   internal: 'We could not complete that request.',
   unavailable: 'This service is not available right now.',
+  bad_request: 'We could not read that request.',
+  invalid: 'Check the marked fields.',
+  name_taken: 'This name is already used.',
+  stale: 'Someone else changed this item. Reload it and check before saving again.',
+  length_missing: 'Set the length before switching this on.',
+  addon_in_use: 'This add-on is included in a package.',
+  addon_unavailable: 'An included add-on is not available.',
 };
 
 /** The whole answer must be the contract shape and nothing else. */
