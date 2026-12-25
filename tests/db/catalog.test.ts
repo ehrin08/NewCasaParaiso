@@ -11,11 +11,16 @@ import { useSuite } from './helpers.ts';
 const suite = useSuite();
 
 const DEFINER = [
+  'app.get_admin_catalogue()',
   'app.get_home(text)',
   'app.get_me()',
   'app.handle_new_user()',
   'app.handle_user_email_change()',
   'app.require_role(text[])',
+  'app.save_addon(bigint,integer,text,text,text,bigint,integer)',
+  'app.save_service(bigint,integer,text,text,text,bigint,boolean,integer,boolean,bigint[])',
+  'app.set_addon_active(bigint,integer,boolean)',
+  'app.set_service_active(bigint,integer,boolean)',
 ];
 
 const ROLE_LIST = API_ROLES.map((role) => `'${role}'`).join(', ');
@@ -36,6 +41,15 @@ describe('functions', () => {
   test('only the planned ones run with the owner rights', async () => {
     const real = await readFunctions(suite.db);
     expect(real.filter((f) => f.definer).map((f) => f.signature).sort()).toEqual(DEFINER);
+  });
+
+  test('no parameter has a default, so a forgotten one never means "none"', async () => {
+    const { rows } = await suite.db.query(
+      `select p.oid::regprocedure::text as signature
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('app', 'api') and p.pronargdefaults > 0`,
+    );
+    expect(rows).toEqual([]);
   });
 
   test.each(['app', 'api', 'public'])('a new function in %s starts closed', async (schema) => {
@@ -120,6 +134,24 @@ describe('tables', () => {
       ['is_active', 'NO', null],
       ['created_at', 'NO', null],
       ['updated_at', 'NO', null],
+    ]);
+  });
+
+  test('the catalogue triggers are on', async () => {
+    const { rows } = await suite.db.query(
+      `select c.relname || '.' || t.tgname as name
+       from pg_trigger t join pg_class c on c.oid = t.tgrelid
+       where c.relname in ('services', 'addons') and c.relnamespace = 'app'::regnamespace
+         and not t.tgisinternal and t.tgenabled <> 'D'
+       order by 1`,
+    );
+    expect(rows.map((row) => row.name)).toEqual([
+      'addons.bump_version',
+      'addons.record_change',
+      'addons.touch_updated_at',
+      'services.bump_version',
+      'services.record_change',
+      'services.touch_updated_at',
     ]);
   });
 

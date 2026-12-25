@@ -15,6 +15,27 @@ export const FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
   'app.get_home(text)': ['authenticated'],
   'api.get_me()': ['authenticated'],
   'api.get_home(text)': ['authenticated'],
+  // Catalogue: design 0004, section 3. The helpers are granted to nobody.
+  'app.bump_version()': [],
+  'app.lock_catalogue()': [],
+  'app.new_identifier(text,text,text[])': [],
+  'app.service_json(bigint)': [],
+  'app.addon_json(bigint)': [],
+  'app.record_catalogue_change()': [],
+  'app.get_admin_catalogue()': ['authenticated'],
+  'app.save_service(bigint,integer,text,text,text,bigint,boolean,integer,boolean,bigint[])': [
+    'authenticated',
+  ],
+  'app.save_addon(bigint,integer,text,text,text,bigint,integer)': ['authenticated'],
+  'app.set_service_active(bigint,integer,boolean)': ['authenticated'],
+  'app.set_addon_active(bigint,integer,boolean)': ['authenticated'],
+  'api.get_admin_catalogue()': ['authenticated'],
+  'api.save_service(bigint,integer,text,text,text,bigint,boolean,integer,boolean,bigint[])': [
+    'authenticated',
+  ],
+  'api.save_addon(bigint,integer,text,text,text,bigint,integer)': ['authenticated'],
+  'api.set_service_active(bigint,integer,boolean)': ['authenticated'],
+  'api.set_addon_active(bigint,integer,boolean)': ['authenticated'],
 };
 
 /** The functions each migration adds, for a database that is only partly pushed. */
@@ -30,7 +51,15 @@ export const MIGRATION_FUNCTIONS: Readonly<Record<1 | 2 | 3, readonly string[]>>
   ],
 };
 
-export const TABLES: readonly string[] = ['app.profiles', 'app.customers', 'app.therapists'];
+export const TABLES: readonly string[] = [
+  'app.profiles',
+  'app.customers',
+  'app.therapists',
+  'app.services',
+  'app.addons',
+  'app.service_included_addons',
+  'app.catalogue_changes',
+];
 
 /** The database roles a request can arrive as, and `public`, which means everyone. */
 export const API_ROLES = ['public', 'anon', 'authenticated', 'service_role'] as const;

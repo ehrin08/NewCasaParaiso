@@ -1,7 +1,8 @@
 // Shared set-up for the casa-test database tests (design 0003, section 11). Importing this
 // touches nothing: the guard, the connection and the lock start in beforeAll.
 // Tests assert on codes and booleans, never on sessions, so a failure prints no token.
-import { afterAll, beforeAll, vi } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import {
   adminClient,
   createRun,
@@ -13,11 +14,13 @@ import {
   sharedEmail,
   type AdminClient,
 } from '../../scripts/lib/accounts.ts';
+import { removeTestItems } from '../../scripts/lib/catalogue-cleanup.ts';
 import { connect } from '../../scripts/lib/db.ts';
 import { assertCasaTest } from '../../scripts/lib/guard.ts';
 import { patiently } from '../../scripts/lib/rate-limit.ts';
 import { freeRunLock, takeRunLock } from '../../scripts/lib/run-lock.ts';
 import { Failed, reason } from '../../scripts/lib/safe.ts';
+import { closeOnce, closeSuite, dropIfAbandoned } from '../../scripts/lib/suite-connections.ts';
 import { testAccountPassword } from '../../scripts/lib/test-password.ts';
 import worker from '../../worker/index.ts';
 
@@ -27,30 +30,60 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 300_000 });
 type Db = Awaited<ReturnType<typeof connect>>;
 
 export interface Suite {
+  /** For the tests only. Clean-up never runs on it. */
   db: Db;
   admin: AdminClient;
   run: ReturnType<typeof createRun>;
+  /** A name for a catalogue item that is really saved. Clean-up finds it by this start. */
+  itemName(label: string): string;
 }
 
-/** Guard, one connection, the run lock, this file's accounts, and their removal. */
+/**
+ * Guard, the run lock, this file's accounts and items, and their removal. Two connections:
+ * a private one for the lock and the clean-up, and suite.db for the tests
+ * (scripts/lib/suite-connections.ts).
+ */
 export function useSuite(): Suite {
   const suite = {} as Suite;
+  const id = randomBytes(5).toString('hex');
+  let startedAt: Date | undefined;
+  let items = 0;
+  let keeper: Db | undefined;
+  let closeTest: (() => Promise<void>) | undefined;
+  suite.itemName = (label) => `t-${id}-${++items} ${label}`;
   beforeAll(async () => {
     assertCasaTest();
     suite.admin = adminClient();
+    keeper = await connect();
+    await takeRunLock(keeper);
+    startedAt = (await keeper.query('select clock_timestamp() as now')).rows[0].now as Date;
+    // Items before accounts: a history row points at the profile that made it.
+    await removeTestItems(keeper, { startedAt });
+    await removeLeftovers(keeper, suite.admin);
+    suite.run = createRun(keeper, suite.admin, id);
     suite.db = await connect();
-    await takeRunLock(suite.db);
-    await removeLeftovers(suite.db, suite.admin);
-    suite.run = createRun(suite.db, suite.admin);
+    closeTest = closeOnce(suite.db);
+  });
+  afterEach(async ({ signal }) => {
+    if (closeTest) await dropIfAbandoned(suite.db, closeTest, signal.aborted);
   });
   afterAll(async () => {
-    if (!suite.db) return;
-    try {
-      await suite.run?.cleanUp();
-    } finally {
-      await freeRunLock(suite.db);
-      await suite.db.end();
-    }
+    const own = keeper;
+    if (!own) return;
+    await closeSuite({
+      closeTest: closeTest ?? (async () => {}),
+      cleanUps: [
+        async () => startedAt && removeTestItems(own, { startedAt, run: id }),
+        async () => suite.run?.cleanUp(),
+      ],
+      keeper: async () => {
+        try {
+          await freeRunLock(own);
+        } finally {
+          await own.end();
+        }
+      },
+    });
   });
   return suite;
 }
@@ -235,8 +268,17 @@ export async function dataApi(
 }
 
 /** Calls our own API, in this process, against casa-test. */
-export async function api(path: string, token?: string) {
+export async function api(
+  path: string,
+  token?: string,
+  { method = 'GET', body }: { method?: string; body?: unknown } = {},
+) {
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  const response = await worker.request(path, { headers }, settings());
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await worker.request(
+    path,
+    { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
+    settings(),
+  );
   return { status: response.status, body: await response.json() };
 }

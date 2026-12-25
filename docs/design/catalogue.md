@@ -211,6 +211,7 @@ Buttons are on the list rows and cards only, so there is one way to do it and an
 | Switch on a package with a switched-off included add-on | same | "Switch on {add-on names} first, or remove it from this service." (P) | "Edit service"; "Close" |
 | Switch off an add-on in a switched-on package (C-25) | "{name} cannot be switched off" | "It is included in: {package names}. Remove it from them, or switch them off, first." (P) | "Go to services"; "Close" |
 | Stale | "{name} was not changed" | "Someone else changed this item. Reload it and check before saving again." | "Reload" (reloads the list, focus that row); "Close" |
+| Answer lost (no connection, or no answer in time) | "We could not confirm that {name} was changed" | "Check your connection, then try again." | "Try again"; "Close" |
 | Other failure | same | FDN 2.2 text | "Try again"; "Close" |
 
 ## 6. Saved, signed out, leaving
