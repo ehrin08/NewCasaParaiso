@@ -425,7 +425,7 @@ Two calls while one is running share one promise (`finishing ??= ...finally(...)
 
 ## 5. Email links
 
-**Templates** ([variables](https://supabase.com/docs/guides/auth/auth-email-templates)):
+**Templates.** Ready to paste: [email templates](../design/email-templates.md) ([variables](https://supabase.com/docs/guides/auth/auth-email-templates)):
 
 | Template | Content |
 | --- | --- |
@@ -815,7 +815,14 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 | 6 (c) | Not run. It needs real email |
 | 9 to 13 | Not run. They need Google |
 
-Also checked: an access token lasts 900 seconds; the API answers for `api` and refuses `public`, `app` and `graphql_public`; and the user signed in through the app and reached the Reception home page. `npm run test:db` has not been run yet.
+Also checked: an access token lasts 900 seconds; the API answers for `api` and refuses `public`, `app` and `graphql_public`; and the user signed in through the app and reached the Reception home page. `npm run test:db` passed on 2026-12-25, 116 of 116, and left only the seven shared accounts.
+
+**Real email and reset, 2026-12-25.** The Gmail sender and the templates are set on `casa-test`.
+
+| Check | Result |
+| --- | --- |
+| AC-12, 13 | Passed by the user with a real email: it arrived, and the link with the right email and password signed them in |
+| AC-25 to 27, 31 | Passed in Edge against `casa-test` with a made-up account and a link from `generateLink`: new password saved, old one refused, a used link saves nothing, and another browser could no longer renew its session. **The reset email itself has not been checked yet** |
 
 **"Status 0" in these scripts means the connection dropped,** not that Supabase answered wrongly. The user's home connection drops about half of all new connections to Cloudflare addresses, Supabase included. Run again, or use another network. Accounts left behind are removed by a run at least an hour later.
 
