@@ -738,6 +738,7 @@ Keep A open for under 2 seconds, or B gives up. One more test keeps A open for o
 - **A stolen or old token:** the account and role are read from the database on every call, so switching an administrator off counts at once.
 - **Text from people** is stored as typed and shown as text by React. Never use `dangerouslySetInnerHTML`. The content security policy is the second guard. The later public page must follow the same rule. **Emails and exports do not get this for free:** escape names in HTML emails, and in spreadsheet exports stop a name starting with `=`, `+`, `-` or `@` from running as a formula.
 - **Error answers** can now carry names of packages and add-ons. They come only from functions that have already accepted the person as an administrator.
+- **Search text stays in the address,** and so in the browser history of a shared device. Fine for services. Never do this for a customer search.
 - **The Worker still holds no secret key.**
 - **Who changed a price** is recorded only if the owner says yes to section 5. Without it, the version shows that something changed, not who did it.
 - Saves have no limit per person. Only the owner and administrators get past the role check, and nothing here costs money or sends anything.

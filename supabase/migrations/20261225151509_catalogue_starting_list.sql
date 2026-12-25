@@ -1,11 +1,7 @@
--- Migration 7, waiting here: the starting list (docs/requirements/catalogue.md, section 4;
--- the owner confirmed the prices on 2026-12-25). NOT in supabase/migrations/ yet, so that
--- it is not pushed with files 4 to 6, which are tested first.
+-- Migration 7: the starting list (docs/requirements/catalogue.md, section 4). The owner
+-- confirmed the prices on 2026-12-25.
 -- Design: docs/decisions/0004-catalogue-design.md, section 4.
---
--- To make it a migration: move it to supabase/migrations/<later time>_catalogue_starting_list.sql
--- and change STARTING_LIST in tests/db/starting-list-file.ts. Change this heading then too.
--- Never edit it after it has been pushed; add a new one.
+-- Never edit this file after it has been pushed; add a new one.
 --
 -- One "do" block and nothing else, so it happens completely or not at all. It adds only
 -- what is missing, so an item that was edited or switched off since is left alone.

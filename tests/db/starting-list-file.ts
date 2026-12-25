@@ -3,12 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/**
- * From the repository root. It waits outside supabase/migrations/ so that it is not
- * pushed with files 4 to 6. To make it migration 7, move the file there under a later
- * timestamp, name it *_catalogue_starting_list.sql, and change only this line.
- */
-export const STARTING_LIST = 'docs/decisions/0004-starting-list.sql.txt';
+/** From the repository root. Migration 7. */
+export const STARTING_LIST = 'supabase/migrations/20261225151509_catalogue_starting_list.sql';
 
 export const startingListText = () =>
   readFileSync(fileURLToPath(new URL(`../../${STARTING_LIST}`, import.meta.url)), 'utf8');
