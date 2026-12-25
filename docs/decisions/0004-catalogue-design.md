@@ -1,7 +1,7 @@
 # 0004: Catalogue design
 
 - **Status:** Approved by the user on 2026-12-25, together with the requirements and the screen spec. The security review of the design found no blocker; its findings are included
-- **Price history (section 5):** the user said yes on 2026-12-25. **Still open:** today's prices (B1), before the starting list is pushed
+- **Price history (section 5):** the user said yes on 2026-12-25. The user confirmed today's prices (B1) the same day
 - **Date:** 2026-12-25
 - **Builds:** [requirements](../requirements/catalogue.md) ("R1", "C-1", "B1") and [screen spec](../design/catalogue.md) ("UI n")
 - **Follows:** [0001](0001-stack.md), [0002](0002-pre-build-decisions.md) and [0003](0003-foundation-and-sign-in-design.md). Everything not mentioned here stays as in 0003

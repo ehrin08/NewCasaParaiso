@@ -100,7 +100,7 @@ Read `docs/decisions/0002-pre-build-decisions.md` before planning a feature. It 
 
 ## Building
 
-Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass. The catalogue (services, packages, add-ons) was approved on 2026-12-25: `docs/requirements/catalogue.md`, `docs/design/catalogue.md` and `docs/decisions/0004-catalogue-design.md`. Its starting prices still need the user's confirmation before that migration is pushed.
+Write app code only for a feature plan the user has approved. The first one, `docs/requirements/foundation-and-sign-in.md`, was approved on 2026-12-22. Its design is `docs/decisions/0003-foundation-and-sign-in-design.md`. Google sign-in was added on 2026-12-23: `docs/requirements/google-sign-in.md`. Its button stays off until the trials in 0003, section 14, pass. The catalogue (services, packages, add-ons) was approved on 2026-12-25: `docs/requirements/catalogue.md`, `docs/design/catalogue.md` and `docs/decisions/0004-catalogue-design.md`. The user confirmed its starting prices the same day.
 
 | Command | Does |
 |---|---|
