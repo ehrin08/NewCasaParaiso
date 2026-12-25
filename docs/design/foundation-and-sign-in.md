@@ -397,7 +397,8 @@ A link with missing or broken parts shows "Link not valid" at once.
 | Another person is signed in here | The link screen still shows. Its links to Sign in and Forgot password, and the screens after them, stay signed-out screens until someone signs in. This is an exception to "Signed in already" in 5.2, 5.4 and 5.5: otherwise the person would land on someone else's page |
 | Their session | Opening a link never ends it, or anyone could sign staff out by sending a link. It ends, here and on the server, when the new person is signed in |
 | Reload, or Back to the link screen | "Link not valid" with empty fields, so the next person cannot use a link left open. Opening the email link again works while it is unused |
-| Reload on a screen after it, or Back then Forward | Goes to the home page of the person still signed in here. Accepted: they never signed out, so typing the address shows the same page. The rule above guides people who follow the links; it does not hide a session that is still open |
+| Reload on a screen after it, Back then Forward, or Back past Google's page after a cancel | Goes to the home page of the person still signed in here. Accepted: they never signed out, so typing the address shows the same page. The rule above guides people who follow the links; it does not hide a session that is still open |
+| Cancelling Google, or one Back from Google's page | Stays on the signed-out screens |
 | A second link in the same tab | Starts afresh with empty fields |
 | Any signed-out form left by a full page load, then Back | Every field is empty, so a typed name, email, phone or password cannot reach the next person |
 

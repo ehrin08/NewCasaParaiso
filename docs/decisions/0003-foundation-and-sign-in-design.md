@@ -105,7 +105,7 @@ Not used: form, data-fetching, CSS, CAPTCHA wrapper or `.env` libraries. Turnsti
 | `lint`, `typecheck` | ESLint; `tsc -b` |
 | `test` | Unit and API tests. No network, no keys |
 | `test:db` | Database tests, one at a time, on `casa-test` |
-| `test:e2e` | Builds, previews, runs browser tests one at a time |
+| `test:e2e` | Builds, previews, runs browser tests one at a time. Needs the shared accounts, and uses about 14 of the 30 sign-ins allowed per 5 minutes |
 | `db:push`, `accounts:test`, `admin:make`, `test:link` | Guarded scripts (section 10) |
 
 **Local files.** All are ignored by Git. `docs/setup.md` lists the names, because `.dev.vars*` also ignores an example file.
@@ -523,7 +523,7 @@ So the raw answers do differ. One function, `src/auth/errors.ts`, decides what t
 | --- | --- |
 | None | New customer. The sign-up trigger takes the Google name; the phone is empty |
 | Verified | Google is added to it. Its password, role and profile name stay. The trigger runs only when a sign-in is created, so later Google names never reach the profile |
-| Unverified | In one transaction, Supabase clears the password, replaces the sign-up data, removes the other sign-in methods, verifies the email and cancels old emailed links |
+| Unverified | In one transaction, Supabase clears the password, replaces the sign-up data, removes the other sign-in methods, verifies the email and cancels every emailed link. A reset **code** asked for earlier is not cancelled (see "Left over") |
 | Google says the email is not verified | No session. `failed` |
 
 **Protection.** The [docs](https://supabase.com/docs/guides/auth/identities#how-auth-links-identities) promise only that unconfirmed identities are removed. The cleared password is in the source of v2.200.0 and is **Unconfirmed** on `casa-test`. "Try first" item 9 must pass before the button is turned on.
@@ -536,6 +536,7 @@ So the raw answers do differ. One function, `src/auth/errors.ts`, decides what t
 - The stranger's name and phone stay on the profile until My profile exists, as above. The sign-up data in `auth.users` is replaced, the profile is not.
 - Supabase refreshes the Google name, email and picture address in the sign-in's metadata at every Google sign-in. The app never reads them, and must never use them for rights. The privacy notice must mention them.
 - Staff can use Google too. Their access is then as safe as their Google account.
+- By source (v2.200.0), claiming an account with Google deletes every one-time token, so no emailed link works any more. It does not clear `users.recovery_token`. If someone asked for a password reset before the claim, its 10-digit code still works when typed with the email, until it expires (3600 seconds), is used, or is replaced. **Accepted** by the Tech Lead and the Security Reviewer on 2026-12-25: only people who can read the owner's mailbox, or the sending mailbox, ever see that email, and they could have used its link anyway. The code can be worked out from the link, so hiding it from the email is not the protection. Anyone can cause the same kind of code on any account by asking for a reset. **Conditions:** Email OTP length is 10, expiration is 3600 or less, the limit on link checks is not raised, neither the Reset password nor the Magic link template contains `{{ .Token }}`, and a reset link is never logged, printed or shared, even when used.
 
 ## 8. CAPTCHA
 
@@ -811,11 +812,13 @@ Order, set by the Project Manager on 2026-12-22: run `npm run try:first` before 
 | --- | --- |
 | 1 | Partly. `db:push` showed the target, applied all three migrations, and their objects belong to `postgres`. The wrong-certificate check has not been done |
 | 2 (a, b, c), 4, 5, 6 (a, b, d) | Passed |
-| 3 | Passed. The dashboard accepts the test secret. The real widget also passed in the browser under `npm run dev`, which has no security policy, so item 8 is still open |
+| 3 | Passed. The dashboard accepts the test secret. The real widget also passed in the browser under `npm run dev`, which has no security policy, so item 8 was checked separately, below |
 | 6 (c) | Not run. It needs real email |
 | 9 to 13 | Not run. They need Google |
 
 Also checked: an access token lasts 900 seconds; the API answers for `api` and refuses `public`, `app` and `graphql_public`; and the user signed in through the app and reached the Reception home page. `npm run test:db` passed on 2026-12-25, 116 of 116, and left only the seven shared accounts.
+
+**Finished build against `casa-test`, 2026-12-25.** `npm run build` and `vite preview` in Edge, 29 of 29: the page sends the strict policy and the other headers, the real Turnstile widget (test key) completes under it with no violation from our pages (items 7 and 8), all five roles sign in and reach their own home, a reload keeps the page (AC-5), another role's home is refused, and the API refuses a missing token and is never cached (AC-59, AC-60).
 
 **Real email and reset, 2026-12-25.** The Gmail sender and the templates are set on `casa-test`.
 
@@ -836,7 +839,7 @@ Also checked: an access token lasts 900 seconds; the API answers for `api` and r
 | 6 | On an unverified account made with password P1: (a) call `verifyOtp` with a recovery token and stop. The email is verified, and P1 already gives `invalid_credentials`, before any `updateUser`. (b) Then `updateUser` to P2: P2 works and P1 fails. (c) Repeat (a) on an account made through the public `signUp` call, once real email is available. (d) On a verified account with a second session, after `updateUser` the second session's refresh is refused | If (a) or (c) fails, do not build the reset screen as designed and do not admit real customers. The Tech Lead proposes a server-side fix and the Security Reviewer checks it. If (b) or (d) fails, stop |
 | 7 | An `_headers` file made by the build is applied by `vite preview`, also on reloaded app addresses (task 6) | Write it to `public/` before the build, or serve pages through the Worker |
 | 8 | Turnstile works under our policy with no violation (task 8) | Allow only the exact source it needs |
-| 9 | **Before the button is turned on** (task 15, G-9). With a tester's real Gmail address, make an unverified account with password P1 and a made-up name and phone, using `generateLink` type `signup`, which sends nothing. P1 gives `email_not_confirmed`. The tester then signs in with Google. Now: same user id, verified, role customer; **P1 gives `invalid_credentials`**; no stored password; Google is the only sign-in method. **Also required:** (b) repeat with an account made by the public `signUp`, once real email is available. (c) The other way round: a Google-only account exists, then a stranger calls `signUp` with its email and password P2. P2 fails, and the account gains no password and no email sign-in. Repeat all of it after a notable Supabase Auth change, which stand-in tests cannot notice | Keep the button off **and** turn Google off in Supabase. Stop for the Tech Lead, the Security Reviewer and the user |
+| 9 | **Before the button is turned on** (task 15, G-9). With a tester's real Gmail address, make an unverified account with password P1 and a made-up name and phone, using `generateLink` type `signup`, which sends nothing. P1 gives `email_not_confirmed`. The tester then signs in with Google. Now: same user id, verified, role customer; **P1 gives `invalid_credentials`**; no stored password; Google is the only sign-in method; no one-time token is left, so every emailed link is dead; no confirmation token, pending email change or second factor is left; every session is from Google. Before Google, a confirmation token and a recovery token exist and emailed codes have 10 digits. A leftover `users.recovery_token` is a note, not a failure (section 7). `scripts/try-google.ts` checks all of this. **Also required:** (b) repeat with an account made by the public `signUp`, once real email is available. (c) The other way round: a Google-only account exists, then a stranger calls `signUp` with its email and password P2. P2 fails, and the account gains no password and no email sign-in. Repeat all of it after a notable Supabase Auth change, which stand-in tests cannot notice | Keep the button off **and** turn Google off in Supabase. Stop for the Tech Lead, the Security Reviewer and the user |
 | 10 | Google, whole round trip on both ports: the verifier is still there on return, the exchange works with our key in `apikey` alone, no CAPTCHA is asked, there is no policy violation, and the account chooser shows even with one Google account signed in (G-4, G-5). Also start in browsers A and B, then open A's unused return address in B: B shows our "could not be completed" message and has no session | Verifier lost: stop, the storage design is wrong. CAPTCHA asked: stop, the button cannot work with it on. Anything else: fix, then repeat |
 | 11 | Google with a verified customer, a verified staff account and a switched-off account made with testers' addresses: same user id, role and name; no extra customer record; inactive message and no session (G-6, G-7, G-10) | Button off. If a role or name changed, also turn Google off in Supabase |
 | 12 | Cancel at Google, and wait over 5 minutes at Google: both end with our message (G-13) | Note the address Supabase returned to. The Tech Lead adjusts the rule for `/` |
@@ -866,13 +869,15 @@ Also checked: an access token lasts 900 seconds; the API answers for `api` and r
 - [ ] Real Turnstile keys. A sign-in with the dummy token is refused.
 - [ ] The dashboard settings of section 12 are repeated, with the live site address and SSL enforced.
 - [ ] No `@casa-test.invalid` account exists.
+- [ ] The conditions for the leftover reset code hold in the `casa-prod` dashboard (section 7, "Google sign-in", "Left over").
+- [ ] Only the owner, or people the owner trusts with every account, can open the sending mailbox, and it has 2-Step Verification. Its Sent folder holds live reset links for everyone, staff included.
 - [ ] The super admin step follows the order in section 10.
 - [ ] My profile exists, or the phone from an unverified sign-up is cleared when the owner claims the account. Otherwise staff could call a stranger about someone's visits.
 
 If Google sign-in is offered at launch. Otherwise Google stays off in the `casa-prod` settings, not only hidden:
 
 - [ ] "Try first" 9 to 12 pass, and 9 is repeated on `casa-prod` before real customers.
-- [ ] Cancelling Google, or pressing Back on Google's page, beside another person's session is fixed. Today, someone who came from an email link, pressed the button and cancelled would land on the home page of the person still signed in here, because the full page load loses the "stay signed out" flag (seen by QA with stand-ins, 2026-12-24).
+- [x] Cancelling Google, or pressing Back on Google's page, beside another person's session keeps the signed-out screens (fixed 2026-12-25). Just before leaving for Google, the app writes the signed-in person's user id, and nothing else, to this tab's session storage as `casa.stayBeside`. It is taken out on the next page load, and only chooses which screen shows, never rights. **Still to check** on an iPhone: Back depends on the browser reporting a back navigation. Where it does not, the open session's home shows, as before.
 - [ ] A separate Google client for `casa-prod`, with only its callback address. Its secret is only in Supabase.
 - [ ] Google's Audience is published ("In production"). Until then only listed test users can be relied on to get in.
 - [x] The user has decided how Google is used on shared spa computers, and by the owner and staff: see [Google sign-in, section 8](../requirements/google-sign-in.md#8-questions-answered). The account chooser asks which account, not for a password.

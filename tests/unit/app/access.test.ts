@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksToStay, guestAccess, homeAccess, rootAccess } from '../../../src/app/access.ts';
+import { asksToStay, flagAfterBack, guestAccess, homeAccess, rootAccess } from '../../../src/app/access.ts';
 import type { AuthState } from '../../../src/auth/session.ts';
 
 const loading: AuthState = { status: 'loading' };
@@ -7,6 +7,18 @@ const signedIn: AuthState = { status: 'signed_in' };
 const signedOut: AuthState = { status: 'signed_out', notice: null, checkEmail: null };
 const idle: AuthState = { status: 'signed_out', notice: 'inactivity', checkEmail: null };
 const unverified: AuthState = { status: 'signed_out', notice: null, checkEmail: 'a@b.co' };
+
+describe("Back from Google beside another person's session", () => {
+  it('brings the flag back only when Back loaded the page', () => {
+    expect(flagAfterBack('id-ben', 'back_forward')).toEqual({ beside: 'id-ben' });
+    for (const type of ['navigate', 'reload', undefined]) {
+      expect(flagAfterBack('id-ben', type)).toBeNull();
+    }
+  });
+  it('has nothing to bring back without the marker', () => {
+    expect(flagAfterBack(null, 'back_forward')).toBeNull();
+  });
+});
 
 describe('the root address', () => {
   it('waits while the app checks who is signed in', () => {

@@ -3,9 +3,17 @@
 // Depends on Supabase behaviour not yet tried for real (section 14, items 9 to 12).
 
 import type { GoogleAuth } from './clients.ts';
+import type { KeyValueStorage } from './session.ts';
 import { errorParts, mapOtherError, newReference } from './errors.ts';
 import { caught, discard, type FinishResult, finishSignIn, type FlowDeps } from './finish-sign-in.ts';
 import type { LinkWindow } from './link.ts';
+
+/**
+ * The user id of the person signed in here, kept in this tab while the page is away at
+ * Google from a signed-out screen that stays beside their session. Without it, coming
+ * back would show their home. It is never used to decide what anyone may do.
+ */
+const STAY_KEY = 'casa.stayBeside';
 
 export interface GoogleWindow extends LinkWindow {
   location: LinkWindow['location'] & { origin: string; assign(url: string): void };
@@ -16,6 +24,8 @@ export interface GoogleDeps extends FlowDeps {
   /** A new client each time. */
   google: () => GoogleAuth;
   enabled: boolean;
+  /** This tab only: session storage. */
+  tabStorage: KeyValueStorage;
 }
 
 export type GoogleStartResult =
@@ -31,9 +41,19 @@ export type GoogleFinishResult =
   | { kind: 'already_signed_in' };
 
 export interface GoogleSignIn {
-  start(win: GoogleWindow): Promise<GoogleStartResult>;
+  /**
+   * `beside`: the signed-in person's user id, when the screen is staying signed out
+   * beside their session.
+   */
+  start(win: GoogleWindow, beside?: string): Promise<GoogleStartResult>;
   /** Call on /google-callback, in an effect. It always ends by itself: add no timer. */
   finish(win: GoogleWindow): Promise<GoogleFinishResult>;
+  /** Whom the screen was staying beside when this page load's predecessor left. */
+  stayedBeside(): string | null;
+  /** Call once the page has loaded, in an effect: the next load must not see it. */
+  removeStoredStay(): void;
+  /** The round trip is over. */
+  forgetStay(): void;
 }
 
 /**
@@ -51,9 +71,40 @@ function readReturn(win: GoogleWindow): string | null {
 export function createGoogleSignIn(deps: GoogleDeps): GoogleSignIn {
   let finishing: Promise<GoogleFinishResult> | null = null;
 
+  /** Tab storage can be blocked. Then the marker is simply not there. */
+  function tab<T>(run: (storage: KeyValueStorage) => T): T | null {
+    try {
+      return run(deps.tabStorage);
+    } catch {
+      return null;
+    }
+  }
+  // Only read here: StrictMode makes these services twice.
+  let beside = tab((storage) => storage.getItem(STAY_KEY));
+  const removeStoredStay = () => void tab((storage) => storage.removeItem(STAY_KEY));
+  function forgetStay() {
+    beside = null;
+    removeStoredStay();
+  }
+
+  // A sign-in or sign-out ends it. The first answer of a page load is neither.
+  const who = () => {
+    const state = deps.session.getState();
+    return state.status === 'signed_in' ? `in ${state.userId}` : state.status;
+  };
+  let before = who();
+  deps.session.subscribe(() => {
+    const now = who();
+    if (now === before) return;
+    if (before !== 'loading') forgetStay();
+    before = now;
+  });
+
   async function failed(): Promise<GoogleFinishResult> {
     const stored = await deps.session.check();
-    return { kind: stored === 'active' ? 'already_signed_in' : 'failed' };
+    // Their session, but the person here was not using it: they go back to Sign in.
+    const staying = beside !== null && deps.session.holds(beside);
+    return { kind: stored === 'active' && !staying ? 'already_signed_in' : 'failed' };
   }
 
   async function attempt(win: GoogleWindow): Promise<GoogleFinishResult> {
@@ -78,7 +129,12 @@ export function createGoogleSignIn(deps: GoogleDeps): GoogleSignIn {
   }
 
   return {
-    async start(win) {
+    stayedBeside: () => beside,
+    removeStoredStay,
+    forgetStay,
+
+    async start(win, stayingBeside) {
+      forgetStay();
       deps.session.dismissNotice();
       if (!win.navigator.onLine) return { kind: 'unavailable' };
       const problem = () => ({ kind: 'error' as const, reference: newReference() });
@@ -95,6 +151,7 @@ export function createGoogleSignIn(deps: GoogleDeps): GoogleSignIn {
           },
         });
         if (error || !data.url) return problem();
+        if (stayingBeside) tab((storage) => storage.setItem(STAY_KEY, stayingBeside));
         win.location.assign(data.url);
         return { kind: 'redirecting' };
       } catch {
@@ -107,6 +164,7 @@ export function createGoogleSignIn(deps: GoogleDeps): GoogleSignIn {
         // For example storage that is blocked: the page must still get an answer.
         .catch((): GoogleFinishResult => ({ kind: 'error', reference: newReference() }))
         .finally(() => {
+          forgetStay();
           finishing = null;
         });
       return finishing;

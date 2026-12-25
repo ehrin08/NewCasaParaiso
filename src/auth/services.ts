@@ -49,7 +49,12 @@ export function createAuthServices(
       createPasswordReset: (tokenHash: string) => createPasswordReset(deps, tokenHash),
     },
     turnstileSiteKey: config.turnstileSiteKey,
-    google: createGoogleSignIn({ ...deps, google: clients.google, enabled: config.googleSignIn }),
+    google: createGoogleSignIn({
+      ...deps,
+      google: clients.google,
+      enabled: config.googleSignIn,
+      tabStorage: browser.tabStorage,
+    }),
     googleSignIn: config.googleSignIn,
   };
 }

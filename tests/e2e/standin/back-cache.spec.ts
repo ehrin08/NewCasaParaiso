@@ -122,3 +122,24 @@ test('a typed password does not come back with Back from Google', async ({ page 
   await expect(passwordBox(page)).toHaveValue('');
   await expect(confirm).toHaveValue('');
 });
+
+test("Back from Google beside another person's session: the screen, no alert", async ({
+  page,
+  world,
+}) => {
+  await signIn(page, world.add(person('receptionist', { name: 'Ben Cruz' })));
+  await page.goto('/confirm-email');
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await googleButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
+
+  await goBackRestored(page);
+  await expect(heading(page, 'Welcome to Casa Paraiso')).toBeVisible();
+  await expect(page.getByText('Ben Cruz')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(googleButton(page)).not.toHaveAttribute('aria-disabled');
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('casa.stayBeside')))
+    .toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('casa.auth'))).toContain('receptionist@');
+});

@@ -42,7 +42,7 @@ Open `http://localhost:5173`. Press Ctrl+C to stop. **The app uses the real `cas
 | `npm run db:push` | Applies database changes (part 5) | `.env.casa-test.local` | **Yes** |
 | `npm run accounts:test` | Makes or resets the test accounts (part 6) | `.env.casa-test.local` | **Yes** |
 | `npm run admin:make` | Makes an account the owner (part 7) | `.env.casa-test.local` | **Yes** |
-| `npm run test:e2e` | Builds, then runs browser tests against `casa-test`. **There are no such tests yet**, so it ends with "No tests found" | All three files | Meant to |
+| `npm run test:e2e` | Builds, then runs 12 browser tests of the finished app against `casa-test`: every role, password reset and the confirm link. Sends no email. Needs the accounts from `npm run accounts:test`. A third run within 5 minutes may pause, because Supabase limits sign-ins | All three files, port 4173 | **Yes** |
 
 Run only one database command or test at a time.
 

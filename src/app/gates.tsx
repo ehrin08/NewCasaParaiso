@@ -6,7 +6,7 @@ import type { Home } from '../../shared/api.ts';
 import { HOMES, ROLE_HOME } from '../../shared/roles.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { HomePage } from '../pages/HomePage.tsx';
-import { asksToStay, guestAccess, homeAccess, rootAccess } from './access.ts';
+import { asksToStay, flagAfterBack, guestAccess, homeAccess, rootAccess } from './access.ts';
 import { carryCheckEmail } from './carried.ts';
 import { LoadingPill } from './components/LoadingPill.tsx';
 import { ErrorPage } from './ErrorPage.tsx';
@@ -68,16 +68,23 @@ export function RootRoute() {
 
 /** Sign in, sign up, check your email and forgot password, in one shell. */
 export function GuestRoutes() {
-  const { state } = useAuth();
+  const { state, google } = useAuth();
   const { pathname, search, hash, key, state: passed } = useLocation();
   const navigate = useNavigate();
   // An account with no profile: the 403 page takes the whole screen, not the shell's box.
   const [noProfile, setNoProfile] = useState<{ reference: string; key: string } | null>(null);
   const person = usePersonKey();
   // A link screen asked these screens to show beside whoever is signed in here. It holds
-  // while the person moves among them, until someone else signs in.
+  // while the person moves among them, until someone else signs in. Back from Google's
+  // page, which loads the app again, brings it back.
   const asked = asksToStay(passed);
-  const [flag, setFlag] = useState<{ beside: string | undefined } | null>(null);
+  const [flag, setFlag] = useState<{ beside: string | undefined } | null>(() => {
+    const [load] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    return flagAfterBack(google.stayedBeside(), load?.type);
+  });
+  // Used once: the state above holds it now. A later visit to these screens in the same
+  // page load, for example Back after that person signs in, goes home as usual.
+  useEffect(() => google.forgetStay(), [google]);
   if (asked && !flag) setFlag({ beside: person });
   const stays = flag !== null && (state.status !== 'signed_in' || person === flag.beside);
   const access = guestAccess(state, stays);

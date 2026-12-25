@@ -25,6 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
   );
 
+  // The services have read it by now. Left in storage, a later page load would use it.
+  useEffect(() => services.google.removeStoredStay(), [services]);
+
   useEffect(() => {
     const stop = services.session.start();
     const detach = attachBrowserEvents(services.session, window, document);

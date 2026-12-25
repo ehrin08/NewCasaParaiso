@@ -73,13 +73,25 @@ async function setup({ enabled = true, replies = [] as (Response | Error)[] } = 
       },
     };
   };
+  const tabValues = new Map<string, string>();
+  const tabStorage = {
+    getItem: (key: string) => tabValues.get(key) ?? null,
+    setItem: (key: string, value: string) => void tabValues.set(key, value),
+    removeItem: (key: string) => void tabValues.delete(key),
+  };
+  /** As the app starts again in the same tab: a new page load. */
+  const load = (storage = tabStorage) =>
+    createGoogleSignIn({ ...t.deps, google, enabled, tabStorage: storage });
   return {
     ...t,
+    tabValues,
+    tabStorage,
+    load,
     reply,
     startArgs,
     codes,
     googleClientCount: () => googleClients,
-    google: createGoogleSignIn({ ...t.deps, google, enabled }),
+    google: load(),
   };
 }
 
@@ -351,5 +363,143 @@ describe('finish never rejects', () => {
       throw new Error('blocked');
     };
     expect(await t.google.finish(fakeWindow().win)).toEqual(problem);
+  });
+});
+
+describe("leaving from a screen that stays beside another person's session", () => {
+  const MARKER = 'casa.stayBeside';
+  const BEN = 'id-ben';
+  const stored = (id: string) => JSON.stringify({ ...session(), user: { id } });
+  const cancelled = () => fakeWindow({ search: '?error=access_denied' });
+
+  async function beside() {
+    const t = await setup();
+    t.shared.values.set('casa.auth', stored(BEN));
+    t.shared.values.set('casa.lastActivity', String(t.clock.now()));
+    await t.controller.check();
+    t.log.length = 0;
+    return t;
+  }
+
+  /** Ana presses the button, and the app is loaded again. */
+  async function returnedAfterLeaving() {
+    const t = await beside();
+    await t.google.start(fakeWindow().win, BEN);
+    return { ...t, back: t.load() };
+  }
+
+  test('keeps only the user id, in this tab', async () => {
+    const t = await beside();
+    await t.google.start(fakeWindow().win, BEN);
+    expect([...t.tabValues]).toEqual([[MARKER, BEN]]);
+    expect(t.shared.values.get('casa.auth')).toBe(stored(BEN));
+  });
+
+  test('keeps nothing when the screen is not staying', async () => {
+    const t = await beside();
+    t.tabValues.set(MARKER, 'id-old');
+    await t.google.start(fakeWindow().win);
+    expect(t.tabValues.size).toBe(0);
+  });
+
+  test.each([
+    ['offline', fakeWindow({ onLine: false }), { url: AUTHORIZE, error: null }],
+    ['the redirect cannot start', fakeWindow(), { url: null, error: null }],
+  ])('%s: keeps nothing', async (_name, w, reply) => {
+    const t = await beside();
+    t.reply.start = reply;
+    await t.google.start(w.win, BEN);
+    expect(t.tabValues.size).toBe(0);
+  });
+
+  test.each([
+    ['a cancel', cancelled, undefined],
+    ['a refused code', returned, apiError(400, 'bad_code_verifier')],
+  ])('%s: failed, and their session is untouched', async (_name, w, error) => {
+    const t = await returnedAfterLeaving();
+    if (error) t.reply.exchange = { error };
+    expect(await t.back.finish(w().win)).toEqual({ kind: 'failed' });
+    expect(t.shared.values.get('casa.auth')).toBe(stored(BEN));
+    expect(t.log.filter((entry) => entry.startsWith('revoke'))).toEqual([]);
+  });
+
+  test('loading only reads, so StrictMode making the services twice is safe', async () => {
+    const t = await returnedAfterLeaving();
+    expect(t.load().stayedBeside()).toBe(BEN);
+    expect(t.load().stayedBeside()).toBe(BEN);
+    expect(t.tabValues.get(MARKER)).toBe(BEN);
+  });
+
+  test('once taken out of storage, this page load still knows and the next does not', async () => {
+    const t = await returnedAfterLeaving();
+    t.back.removeStoredStay();
+    t.back.removeStoredStay();
+    expect(t.tabValues.size).toBe(0);
+    expect(t.back.stayedBeside()).toBe(BEN);
+    expect(t.load().stayedBeside()).toBeNull();
+    expect(await t.back.finish(cancelled().win)).toEqual({ kind: 'failed' });
+  });
+
+  test('a completed return forgets it', async () => {
+    const t = await returnedAfterLeaving();
+    await t.back.finish(cancelled().win);
+    expect(t.tabValues.size).toBe(0);
+    expect(t.back.stayedBeside()).toBeNull();
+    expect(await t.back.finish(cancelled().win)).toEqual({ kind: 'already_signed_in' });
+  });
+
+  test('Back to the page as it was left forgets it', async () => {
+    const t = await beside();
+    await t.google.start(fakeWindow().win, BEN);
+    t.google.forgetStay();
+    expect(t.tabValues.size).toBe(0);
+  });
+
+  test('a successful return replaces their session and forgets it', async () => {
+    const t = await returnedAfterLeaving();
+    expect(await t.back.finish(returned().win)).toMatchObject({ kind: 'signed_in' });
+    expect(t.log).toContain('setSession');
+    expect(t.tabValues.size).toBe(0);
+    expect(t.back.stayedBeside()).toBeNull();
+  });
+
+  test('someone else signed in meanwhile: already signed in', async () => {
+    const t = await returnedAfterLeaving();
+    t.shared.values.set('casa.auth', stored('id-carl'));
+    expect(await t.back.finish(cancelled().win)).toEqual({ kind: 'already_signed_in' });
+  });
+
+  test('signed out meanwhile: failed', async () => {
+    const t = await returnedAfterLeaving();
+    t.shared.values.delete('casa.auth');
+    expect(await t.back.finish(cancelled().win)).toEqual({ kind: 'failed' });
+  });
+
+  test('a sign-out on this page forgets it', async () => {
+    const t = await beside();
+    await t.google.start(fakeWindow().win, BEN);
+    await t.controller.signOut();
+    expect(t.tabValues.size).toBe(0);
+  });
+
+  test('another person signing in forgets it', async () => {
+    const t = await returnedAfterLeaving();
+    await t.controller.check();
+    t.shared.values.set('casa.auth', stored('id-carl'));
+    await t.controller.check();
+    expect(t.tabValues.size).toBe(0);
+    expect(t.back.stayedBeside()).toBeNull();
+  });
+
+  test('blocked tab storage breaks nothing', async () => {
+    const t = await beside();
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    const google = t.load({ getItem: blocked, setItem: blocked, removeItem: blocked });
+    expect(google.stayedBeside()).toBeNull();
+    expect(await google.start(fakeWindow().win, BEN)).toEqual({ kind: 'redirecting' });
+    google.removeStoredStay();
+    expect(await google.finish(cancelled().win)).toEqual({ kind: 'already_signed_in' });
   });
 });

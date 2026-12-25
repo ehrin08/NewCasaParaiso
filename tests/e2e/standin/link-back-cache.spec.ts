@@ -14,6 +14,10 @@ import {
   test,
 } from './stand-ins.ts';
 
+// About 1 time in 20 Edge does not keep a page in its Back cache, so the test never
+// reaches what it checks. A real fault fails every attempt.
+test.describe.configure({ retries: 2 });
+
 test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } });
 
 test.beforeEach(async ({ context }) => {

@@ -110,6 +110,7 @@ Write app code only for a feature plan the user has approved. The first one, `do
 | `npm run lint`, `npm run typecheck` | Check the code |
 | `npm test` | Unit and API tests. No network or keys |
 | `npm run test:e2e:standin` | Browser tests in Edge on ports 4173 and 4174. All outside services are faked. No keys |
+| `npm run test:e2e`, `npm run test:db` | Browser and database tests against `casa-test`. They need the local key files. One at a time. No email is sent |
 | `npm run check:secrets` | Check staged files for secrets. The PM runs it before every commit |
 
 `package.json` and `shared/api.ts` change only through the PM.

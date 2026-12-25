@@ -27,6 +27,13 @@ export const STAY = { stay: true } as const;
 export const asksToStay = (historyState: unknown) =>
   (historyState as { stay?: unknown } | null)?.stay === true;
 
+/**
+ * The same flag after Back from Google's page loaded the screen again. Only Back: a
+ * typed address or a reload goes home as usual.
+ */
+export const flagAfterBack = (beside: string | null, navigationType: string | undefined) =>
+  beside !== null && navigationType === 'back_forward' ? { beside } : null;
+
 export function guestAccess(state: AuthState, stays = false): Access {
   if (state.status === 'loading') return 'loading';
   if (state.status === 'signed_in') return stays ? 'allow' : 'go_home';
