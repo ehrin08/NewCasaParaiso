@@ -33,9 +33,13 @@ for (const role of Object.keys(LABELS) as Role[]) {
     await signIn(page, person(role));
     const own = ROLE_HOME[role];
     const nav = page.getByRole('navigation', { name: 'Main' });
-    // The owner and administrators also have "Services" (catalogue, C-14).
+    // The owner and administrators also have "Services" and "Opening hours" (C-14, AC-10).
     const links =
-      own === 'appointments' ? ['My appointments'] : own === 'admin' ? ['Today', 'Services'] : ['Today'];
+      own === 'appointments'
+        ? ['My appointments']
+        : own === 'admin'
+          ? ['Today', 'Services', 'Opening hours']
+          : ['Today'];
 
     await expect(heading(page, HEADINGS[own])).toBeVisible();
     await expect(page.getByText(LINES[own], { exact: true })).toBeVisible();

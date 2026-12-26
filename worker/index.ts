@@ -6,6 +6,7 @@ import { HOMES, ROLE_HOME } from '../shared/roles.ts';
 import { API_HEADERS } from '../shared/security-headers.ts';
 import { catalogueRoutes } from './catalogue.ts';
 import { errorResponse, ROUTES } from './errors.ts';
+import { hoursRoutes } from './hours.ts';
 import { bearerToken } from './request.ts';
 import { callApiFunction, type Bindings } from './supabase.ts';
 
@@ -64,6 +65,7 @@ app.get(ROUTES.home, async (c) => {
 });
 
 catalogueRoutes(app);
+hoursRoutes(app);
 
 app.notFound((c) => errorResponse(c, 'not_found'));
 

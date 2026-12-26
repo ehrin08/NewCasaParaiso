@@ -7,8 +7,8 @@ import { useSuite } from './helpers.ts';
 
 const suite = useSuite();
 
-// Not the run lock (724011) or the catalogue lock (724012).
-const PROBE = 724_013;
+// Not the run lock (724011), the catalogue lock (724012) or the hours lock (724013).
+const PROBE = 724_019;
 
 test('a connection ended inside a transaction commits nothing and keeps no lock', async () => {
   const name = suite.itemName('Dropped');

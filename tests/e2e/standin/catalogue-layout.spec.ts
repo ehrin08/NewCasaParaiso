@@ -11,10 +11,16 @@ const LONG = 'Maria Concepcion de los Santos Villanueva Macapagal Restorative Ri
 async function expectFits(page: Page, where: string) {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
-    const extra = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(extra, `${where} at ${width} px`).toBe(0);
+    // Polled: the table becomes cards a moment after the width changes.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+        { message: `${where} at ${width} px` },
+      )
+      .toBe(0);
     // Every control is big enough to press. A tick box counts with its label.
     const small = await page.evaluate(() =>
       [...document.querySelectorAll('main a, main button, main input, main select, main textarea')]

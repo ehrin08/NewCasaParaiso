@@ -36,6 +36,28 @@ export const FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
   'api.save_addon(bigint,integer,text,text,text,bigint,integer)': ['authenticated'],
   'api.set_service_active(bigint,integer,boolean)': ['authenticated'],
   'api.set_addon_active(bigint,integer,boolean)': ['authenticated'],
+  // Opening hours: design 0005, section 4. The helpers are granted to nobody.
+  'app.record_hours_change()': [],
+  'app.manila_today()': [],
+  'app.manila_range(date,time,time)': [],
+  'app.open_days(date,date)': [],
+  'app.lock_hours()': [],
+  'app.opening_hours_json()': [],
+  'app.require_own_repeat(bigint,text)': [],
+  'app.get_opening_hours()': ['authenticated'],
+  'app.get_opening_days(date)': ['authenticated'],
+  'app.check_part_closure(date,date,time,time)': ['authenticated'],
+  'app.save_usual_hours(integer,time,time,integer)': ['authenticated'],
+  'app.add_hour_rule(uuid,text,date,date,time,time,text)': ['authenticated'],
+  'app.end_hour_rule(bigint)': ['authenticated'],
+  'app.remove_hour_rule(bigint)': ['authenticated'],
+  'api.get_opening_hours()': ['authenticated'],
+  'api.get_opening_days(date)': ['authenticated'],
+  'api.check_part_closure(date,date,time,time)': ['authenticated'],
+  'api.save_usual_hours(integer,time,time,integer)': ['authenticated'],
+  'api.add_hour_rule(uuid,text,date,date,time,time,text)': ['authenticated'],
+  'api.end_hour_rule(bigint)': ['authenticated'],
+  'api.remove_hour_rule(bigint)': ['authenticated'],
 };
 
 /** The functions each migration adds, for a database that is only partly pushed. */
@@ -59,6 +81,9 @@ export const TABLES: readonly string[] = [
   'app.addons',
   'app.service_included_addons',
   'app.catalogue_changes',
+  'app.settings',
+  'app.operating_hour_rules',
+  'app.hours_history',
 ];
 
 /** The database roles a request can arrive as, and `public`, which means everyone. */
@@ -89,7 +114,8 @@ export async function readFunctions(db: Queryable): Promise<FunctionFacts[]> {
      order by 1`,
   );
   return rows.map((row) => ({
-    signature: row.signature as string,
+    // PostgreSQL prints the type `time` in full. Short, as the SQL files write it.
+    signature: (row.signature as string).replaceAll('time without time zone', 'time'),
     owner: row.owner as string,
     definer: row.definer as boolean,
     config: row.config as string[],

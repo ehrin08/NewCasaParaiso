@@ -17,6 +17,12 @@ import {
 import { removeTestItems } from '../../scripts/lib/catalogue-cleanup.ts';
 import { connect } from '../../scripts/lib/db.ts';
 import { assertCasaTest } from '../../scripts/lib/guard.ts';
+import {
+  assertSameHours,
+  realHours,
+  removeTestHours,
+  type RealHours,
+} from '../../scripts/lib/hours-cleanup.ts';
 import { patiently } from '../../scripts/lib/rate-limit.ts';
 import { freeRunLock, takeRunLock } from '../../scripts/lib/run-lock.ts';
 import { Failed, reason } from '../../scripts/lib/safe.ts';
@@ -34,12 +40,16 @@ export interface Suite {
   db: Db;
   admin: AdminClient;
   run: ReturnType<typeof createRun>;
-  /** A name for a catalogue item that is really saved. Clean-up finds it by this start. */
+  /**
+   * A name for a catalogue item, or a reason for a dated change, that is really saved.
+   * Clean-up finds it by this start.
+   */
   itemName(label: string): string;
 }
 
 /**
- * Guard, the run lock, this file's accounts and items, and their removal. Two connections:
+ * Guard, the run lock, this file's accounts, items and dated changes, their removal, and a
+ * check that the spa's real hours are as they were. Two connections:
  * a private one for the lock and the clean-up, and suite.db for the tests
  * (scripts/lib/suite-connections.ts).
  */
@@ -49,6 +59,7 @@ export function useSuite(): Suite {
   let startedAt: Date | undefined;
   let items = 0;
   let keeper: Db | undefined;
+  let hours: RealHours | undefined;
   let closeTest: (() => Promise<void>) | undefined;
   suite.itemName = (label) => `t-${id}-${++items} ${label}`;
   beforeAll(async () => {
@@ -57,8 +68,10 @@ export function useSuite(): Suite {
     keeper = await connect();
     await takeRunLock(keeper);
     startedAt = (await keeper.query('select clock_timestamp() as now')).rows[0].now as Date;
-    // Items before accounts: a history row points at the profile that made it.
+    // Items and changes before accounts: history rows point at the profile that made them.
     await removeTestItems(keeper, { startedAt });
+    await removeTestHours(keeper, { startedAt });
+    hours = await realHours(keeper);
     await removeLeftovers(keeper, suite.admin);
     suite.run = createRun(keeper, suite.admin, id);
     suite.db = await connect();
@@ -73,6 +86,8 @@ export function useSuite(): Suite {
     await closeSuite({
       closeTest: closeTest ?? (async () => {}),
       cleanUps: [
+        async () => startedAt && removeTestHours(own, { startedAt, run: id }),
+        async () => hours && assertSameHours(hours, await realHours(own)),
         async () => startedAt && removeTestItems(own, { startedAt, run: id }),
         async () => suite.run?.cleanUp(),
       ],

@@ -11,14 +11,21 @@ import { useSuite } from './helpers.ts';
 const suite = useSuite();
 
 const DEFINER = [
+  'app.add_hour_rule(uuid,text,date,date,time,time,text)',
+  'app.check_part_closure(date,date,time,time)',
+  'app.end_hour_rule(bigint)',
   'app.get_admin_catalogue()',
   'app.get_home(text)',
   'app.get_me()',
+  'app.get_opening_days(date)',
+  'app.get_opening_hours()',
   'app.handle_new_user()',
   'app.handle_user_email_change()',
+  'app.remove_hour_rule(bigint)',
   'app.require_role(text[])',
   'app.save_addon(bigint,integer,text,text,text,bigint,integer)',
   'app.save_service(bigint,integer,text,text,text,bigint,boolean,integer,boolean,bigint[])',
+  'app.save_usual_hours(integer,time,time,integer)',
   'app.set_addon_active(bigint,integer,boolean)',
   'app.set_service_active(bigint,integer,boolean)',
 ];
@@ -152,6 +159,23 @@ describe('tables', () => {
       'services.bump_version',
       'services.record_change',
       'services.touch_updated_at',
+    ]);
+  });
+
+  test('the opening hours triggers are on', async () => {
+    const { rows } = await suite.db.query(
+      `select c.relname || '.' || t.tgname as name
+       from pg_trigger t join pg_class c on c.oid = t.tgrelid
+       where c.relname in ('settings', 'operating_hour_rules')
+         and c.relnamespace = 'app'::regnamespace
+         and not t.tgisinternal and t.tgenabled <> 'D'
+       order by 1`,
+    );
+    expect(rows.map((row) => row.name)).toEqual([
+      'operating_hour_rules.record_change',
+      'settings.bump_version',
+      'settings.record_change',
+      'settings.touch_updated_at',
     ]);
   });
 

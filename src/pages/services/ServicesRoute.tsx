@@ -2,7 +2,7 @@
 // surrounds a list or a form (catalogue screen spec, sections 2, 3.7 and 4.5).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigationType, useParams } from 'react-router';
+import { Link, NavLink, useLocation, useParams } from 'react-router';
 import type { Catalogue, CatalogueAddon, CatalogueService } from '../../../shared/api.ts';
 import type { ApiResult } from '../../auth/api.ts';
 import { useAuth } from '../../auth/AuthProvider.tsx';
@@ -20,6 +20,7 @@ import { SignedInShell } from '../../app/shells/SignedInShell.tsx';
 import { useAlive } from '../../app/useAlive.ts';
 import { useAnswer } from '../../app/useAnswer.ts';
 import { useTitle } from '../../app/useTitle.ts';
+import { useVisit } from '../../app/useVisit.ts';
 import { ItemForm } from './ItemForm.tsx';
 import { ItemList } from './ItemList.tsx';
 import type { Kind } from './list.ts';
@@ -227,20 +228,6 @@ function ServicesScreen({ kind, page }: View) {
       </div>
     </SignedInShell>
   );
-}
-
-/**
- * A new key, and so a new question to the server, each time a screen is opened. Changing
- * the filters replaces the history entry and keeps the screen.
- */
-function useVisit() {
-  const { key, pathname } = useLocation();
-  const replaced = useNavigationType() === 'REPLACE';
-  const [visit, setVisit] = useState({ key, pathname });
-  if (visit.pathname !== pathname || (!replaced && visit.key !== key)) {
-    setVisit({ key, pathname });
-  }
-  return `${visit.pathname}-${visit.key}`;
 }
 
 export function ServicesRoute(view: View) {

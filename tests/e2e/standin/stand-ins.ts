@@ -10,6 +10,7 @@ import type { ErrorCode, Home, Role } from '../../../shared/api.ts';
 import { HOMES, ROLE_HOME } from '../../../shared/roles.ts';
 import { CatalogueStandIn } from './catalogue-data.ts';
 import { APP_OFF, APP_ON, SUPABASE_URL } from './env.ts';
+import { HoursStandIn } from './hours-data.ts';
 
 export const PASSWORD = 'correct-horse-battery';
 
@@ -70,6 +71,8 @@ export class World {
   apiCalls: string[] = [];
   /** The services and add-ons, and what was asked of them. */
   catalogue = new CatalogueStandIn();
+  /** Opening hours, and what was asked of them. */
+  hours = new HoursStandIn();
   /** Where the app sent the browser to start Google sign-in. */
   authorizeUrls: URL[] = [];
   authFaults: Partial<Record<AuthCall, Fault>> = {};
@@ -276,6 +279,9 @@ export class World {
     if (url.pathname === '/api/me') return route.fulfill({ json: { name, role } });
     if (url.pathname.startsWith('/api/admin/')) {
       if (role !== 'admin' && role !== 'super_admin') return refuse(403, 'forbidden');
+      if (/^\/api\/admin\/hours(\/|$)/.test(url.pathname)) {
+        return this.hours.handle(route, url, email);
+      }
       return this.catalogue.handle(route, url.pathname);
     }
     const home = url.pathname.replace('/api/home/', '') as Home;

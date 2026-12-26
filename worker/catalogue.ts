@@ -16,7 +16,14 @@ import {
   type Checked,
 } from '../shared/catalogue.ts';
 import { errorResponse, ROUTES } from './errors.ts';
-import { bearerToken, limitBody, readObject, requireJson, requireToken } from './request.ts';
+import {
+  bearerToken,
+  limitBody,
+  readId,
+  readObject,
+  requireJson,
+  requireToken,
+} from './request.ts';
 import { callApiFunction, type ApiFunction, type Bindings } from './supabase.ts';
 
 type App = Hono<{ Bindings: Bindings }>;
@@ -98,13 +105,6 @@ function readCatalogue(data: unknown): Catalogue | null {
   const services = readList(data.services, readService);
   const addons = readList(data.addons, readAddon);
   return services && addons ? { services, addons } : null;
-}
-
-/** The id in the address: a plain positive whole number that JavaScript holds exactly. */
-function readId(c: AppContext): number | null {
-  const text = c.req.param('id') ?? '';
-  const id = Number(text);
-  return /^[1-9]\d*$/.test(text) && Number.isSafeInteger(id) ? id : null;
 }
 
 /** Calls the function that saves, and answers with the saved item. */

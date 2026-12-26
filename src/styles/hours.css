@@ -1,0 +1,256 @@
+/* The menu with three or more links, and opening hours: opening hours screen spec. */
+
+/* A third row on phones: the button, and the list under it. */
+.bar .main-menu {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.main-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Never over `hidden`, which keeps a closed list out of the Tab order. */
+.main-menu ul:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.main-menu li a {
+  display: flex;
+}
+
+@media (min-width: 768px) {
+  .bar:has(> .main-menu) {
+    flex-wrap: wrap;
+  }
+
+  /* Takes what is left of the first row, so that the person never wraps under the name. */
+  .bar:has(> .main-menu) .who {
+    flex: 1 1 0;
+  }
+
+  .main-menu ul:not([hidden]) {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.hours-section {
+  margin-top: 28px;
+}
+
+.hours-section h2,
+.usual-card h2,
+.summary-box h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.usual-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 4px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.usual-card h2 {
+  width: 100%;
+}
+
+.usual-card .btn {
+  margin-left: auto;
+}
+
+.month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.month-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calendar {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--paper);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.calendar th {
+  padding: 6px 0;
+  background: var(--bg);
+}
+
+.calendar td {
+  position: relative;
+  height: 52px;
+  padding: 2px 0;
+  border: 1px solid var(--border);
+  text-align: center;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.calendar .day-closed {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.calendar .day-part_closed,
+.calendar .day-special {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.calendar .day-past {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.calendar .today {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.day-number,
+.day-state,
+.day-time,
+.day-reason {
+  display: block;
+}
+
+.day-state {
+  font-weight: 700;
+}
+
+.day-reason {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.day-today {
+  font-weight: 700;
+}
+
+.today .day-number-round {
+  width: 28px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  line-height: 28px;
+}
+
+.calendar-key {
+  margin-top: 8px;
+}
+
+.changed-days {
+  margin-top: 16px;
+}
+
+.changed-days h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.changed-days ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.changed-days li {
+  margin-top: 8px;
+}
+
+.changed-days li span {
+  display: block;
+}
+
+/* Only the reason may hold one very long word, so only it breaks inside words. */
+.changes .table .reason {
+  min-width: 8em;
+  overflow-wrap: anywhere;
+}
+
+/* Least widths, so that a long reason does not squeeze the other columns. */
+.changes .table th[scope='row'] {
+  min-width: 11em;
+}
+
+.changes .table .part {
+  min-width: 6.5em;
+}
+
+.changes .table .short {
+  white-space: nowrap;
+}
+
+.changes .cards h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.changes .cards .btn {
+  margin-top: 12px;
+}
+
+.line {
+  display: block;
+}
+
+.field-note {
+  margin-top: 6px;
+}
+
+.summary-box {
+  padding: 16px;
+  border: 1px solid var(--field-edge);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+
+.summary-box p {
+  margin-top: 8px;
+}
+
+.summary-box > p:first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 768px) {
+  .calendar td {
+    padding: 8px;
+    text-align: left;
+  }
+}

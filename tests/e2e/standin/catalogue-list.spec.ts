@@ -19,7 +19,7 @@ for (const role of ['super_admin', 'admin'] as const) {
   test(`C-7 C-14 ${role} opens Services from the menu`, async ({ page }) => {
     await signIn(page, person(role));
     const menu = page.getByRole('navigation', { name: 'Main' });
-    await expect(menu.getByRole('link')).toHaveText(['Today', 'Services']);
+    await expect(menu.getByRole('link')).toHaveText(['Today', 'Services', 'Opening hours']);
     await menu.getByRole('link', { name: 'Services' }).click();
     await expect(heading(page, 'Services')).toBeFocused();
     await expect(page).toHaveTitle('Services | Casa Paraiso Body and Wellness Spa');
@@ -286,16 +286,15 @@ for (const address of ['/admin/services/edit/no-such', '/admin/services/add-ons/
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE });
 
-  test('C-34 the two menu links sit side by side and are big enough', async ({ page }) => {
+  test('C-34 the menu links open from "Menu" and are big enough', async ({ page }) => {
     await asAdmin(page);
     await openServices(page);
     const menu = page.getByRole('navigation', { name: 'Main' });
-    const [today, services] = await Promise.all(
-      ['Today', 'Services'].map(async (name) => (await menu.getByRole('link', { name }).boundingBox())!),
-    );
-    expect(today!.y).toBe(services!.y);
-    expect(today!.height).toBeGreaterThanOrEqual(44);
-    expect(services!.x - (today!.x + today!.width)).toBeCloseTo(4, 0);
+    await menu.getByRole('button', { name: 'Menu' }).click();
+    for (const name of ['Today', 'Services', 'Opening hours']) {
+      const box = (await menu.getByRole('link', { name }).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 

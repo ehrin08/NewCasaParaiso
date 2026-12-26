@@ -12,6 +12,13 @@ export function bearerToken(c: Context): string | undefined {
   return /^Bearer +([A-Za-z0-9._~+/-]+=*)$/i.exec(c.req.header('Authorization') ?? '')?.[1];
 }
 
+/** The id in the address: a plain positive whole number that JavaScript holds exactly. */
+export function readId(c: Context): number | null {
+  const text = c.req.param('id') ?? '';
+  const id = Number(text);
+  return /^[1-9]\d*$/.test(text) && Number.isSafeInteger(id) ? id : null;
+}
+
 export const requireToken: MiddlewareHandler = async (c, next) => {
   if (!bearerToken(c)) return errorResponse(c, 'unauthenticated');
   await next();

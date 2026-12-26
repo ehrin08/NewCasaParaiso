@@ -25,17 +25,21 @@ export function TextField({
   type = 'text',
   suffix,
   lead,
+  note,
   ...input
 }: TextFieldProps & {
   suffix?: ReactNode;
   /** Shown inside the input at the left, such as a currency sign. Not read out. */
   lead?: string;
+  /** Shown under the input, and read with the field. */
+  note?: string;
 }) {
   const made = useId();
   const inputId = id ?? made;
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
-  const describedBy = [help && helpId, error && errorId].filter(Boolean).join(' ');
+  const noteId = `${inputId}-note`;
+  const describedBy = [help && helpId, note && noteId, error && errorId].filter(Boolean).join(' ');
 
   return (
     <div className="field">
@@ -66,6 +70,11 @@ export function TextField({
         />
         {suffix}
       </div>
+      {note && (
+        <p className="field-note" id={noteId}>
+          {note}
+        </p>
+      )}
       <FieldError id={errorId} error={error} />
     </div>
   );

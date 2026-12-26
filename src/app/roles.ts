@@ -23,12 +23,16 @@ export const HOME_PAGES: Record<Home, { title: string; navLabel: string; staff: 
 };
 
 /**
- * The menu (screen spec of the catalogue, section 1). Only the owner and administrators get
- * "Services", and only once the server has said who this is.
+ * The menu (screen specs: catalogue section 1, opening hours section 1). Only the owner and
+ * administrators get "Services" and "Opening hours", and only once the server has said who this is.
  */
 export function menuLinks(home: Home, role?: Role): { to: string; label: string }[] {
   const own = { to: HOMES[home].path, label: HOME_PAGES[home].navLabel };
   return role === 'super_admin' || role === 'admin'
-    ? [own, { to: '/admin/services', label: 'Services' }]
+    ? [
+        own,
+        { to: '/admin/services', label: 'Services' },
+        { to: '/admin/hours', label: 'Opening hours' },
+      ]
     : [own];
 }

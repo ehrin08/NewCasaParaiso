@@ -9,12 +9,20 @@ import type {
   CatalogueField,
   CatalogueService,
   CommonErrorCode,
+  DatedChange,
   Home,
   HomeResponse,
+  HoursField,
   MeResponse,
   NewAddon,
+  NewDatedChange,
   NewService,
+  OpeningDay,
+  OpeningDays,
+  OpeningHours,
+  PartClosureCheck,
   ServiceChange,
+  UsualHoursChange,
 } from '../../shared/api.ts';
 import { ROLE_HOME } from '../../shared/roles.ts';
 import { newReference } from './errors.ts';
@@ -54,6 +62,21 @@ export type SaveRefusal =
 
 export type SaveResult<T> = ApiResult<T> | SaveRefusal;
 
+/** The same for opening hours (decision 0005, section 7). */
+export type HoursRefusal =
+  | { kind: 'invalid'; fields: Partial<Record<HoursField, string>>; reference: string }
+  | { kind: 'stale' | 'out_of_date' | 'hours_overlap' | 'already_added'; reference: string };
+
+export type HoursResult = ApiResult<OpeningHours> | HoursRefusal;
+
+export interface PartClosureQuestion {
+  from: string;
+  /** null: until further notice. */
+  to: string | null;
+  start: string;
+  end: string;
+}
+
 export interface ApiClient {
   getMe(): Promise<ApiResult<MeResponse>>;
   getHome(home: Home): Promise<ApiResult<HomeResponse>>;
@@ -64,6 +87,14 @@ export interface ApiClient {
   addAddon(body: NewAddon): Promise<SaveResult<CatalogueAddon>>;
   changeAddon(id: number, body: AddonChange): Promise<SaveResult<CatalogueAddon>>;
   setAddonActive(id: number, body: ActiveChange): Promise<SaveResult<CatalogueAddon>>;
+  getOpeningHours(): Promise<ApiResult<OpeningHours>>;
+  /** `month` as "2027-01". */
+  getOpeningDays(month: string): Promise<ApiResult<OpeningDays>>;
+  checkPartClosure(question: PartClosureQuestion): Promise<ApiResult<PartClosureCheck>>;
+  saveUsualHours(body: UsualHoursChange): Promise<HoursResult>;
+  addDatedChange(body: NewDatedChange): Promise<HoursResult>;
+  endDatedChange(id: number): Promise<HoursResult>;
+  removeDatedChange(id: number): Promise<HoursResult>;
 }
 
 const isPerson = (body: unknown): body is MeResponse => {
@@ -96,6 +127,50 @@ const isCatalogue = (body: unknown): boolean =>
   Array.isArray(body.addons) &&
   body.addons.every(isAddon);
 
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isTextOrNull = (value: unknown) => value === null || isText(value);
+
+const isChange = (value: unknown): value is DatedChange & Shape =>
+  isObject(value) &&
+  typeof value.id === 'number' &&
+  (value.type === 'closed' || value.type === 'special_hours' || value.type === 'partial_closure') &&
+  isText(value.startsOn) &&
+  isTextOrNull(value.endsOn) &&
+  isTextOrNull(value.startTime) &&
+  isTextOrNull(value.endTime) &&
+  isText(value.reason) &&
+  (value.action === null || value.action === 'end' || value.action === 'remove');
+
+const isHours = (body: unknown): boolean =>
+  isObject(body) &&
+  isText(body.today) &&
+  isText(body.lastDate) &&
+  isObject(body.usual) &&
+  typeof body.usual.version === 'number' &&
+  isText(body.usual.opensAt) &&
+  isText(body.usual.closesAt) &&
+  typeof body.usual.cleaningGapMinutes === 'number' &&
+  Array.isArray(body.changes) &&
+  body.changes.every(isChange);
+
+const isDay = (value: unknown): value is OpeningDay & Shape =>
+  isObject(value) &&
+  isText(value.date) &&
+  (value.state === 'open' ||
+    value.state === 'special' ||
+    value.state === 'part_closed' ||
+    value.state === 'closed') &&
+  Array.isArray(value.open) &&
+  value.open.every((range) => isObject(range) && isText(range.from) && isText(range.to)) &&
+  Array.isArray(value.reasons) &&
+  value.reasons.every(isText);
+
+const isDays = (body: unknown): boolean =>
+  isObject(body) && isText(body.today) && Array.isArray(body.days) && body.days.every(isDay);
+
+const isPartClosure = (body: unknown): boolean =>
+  isObject(body) && typeof body.closesOpenTime === 'boolean';
+
 function kindFor(status: number, code: unknown) {
   if (status === 401) return 'unauthenticated';
   if (status === 403) {
@@ -109,8 +184,10 @@ function kindFor(status: number, code: unknown) {
   return 'internal';
 }
 
-/** The refusal of a save, or null when the answer is not one we know. */
-function refusalFor(status: number, error: Shape, reference: string): SaveRefusal | null {
+/** Reads the refusal of one kind of save, or null when the answer is not one it knows. */
+type Refusal<R> = (status: number, error: Shape, reference: string) => R | null;
+
+function catalogueRefusal(status: number, error: Shape, reference: string): SaveRefusal | null {
   const { code, fields, names } = error;
   if (status === 422 && code === 'invalid' && isObject(fields)) {
     return { kind: code, fields: fields as Partial<Record<CatalogueField, string>>, reference };
@@ -129,19 +206,38 @@ function refusalFor(status: number, error: Shape, reference: string): SaveRefusa
   return null;
 }
 
-interface Request {
+function hoursRefusal(status: number, error: Shape, reference: string): HoursRefusal | null {
+  const { code, fields } = error;
+  if (status === 422 && code === 'invalid' && isObject(fields)) {
+    return { kind: code, fields: fields as Partial<Record<HoursField, string>>, reference };
+  }
+  if (status !== 409) return null;
+  if (
+    code === 'stale' ||
+    code === 'out_of_date' ||
+    code === 'hours_overlap' ||
+    code === 'already_added'
+  ) {
+    return { kind: code, reference };
+  }
+  return null;
+}
+
+interface Request<R = never> {
   method: 'GET' | 'POST' | 'PUT';
   path: string;
   body?: unknown;
   /** Checks the shape of a successful answer. */
   read: (body: unknown) => boolean;
+  /** Only for requests that write. */
+  refusal?: Refusal<R>;
 }
 
-async function exchange<T>(
+async function exchange<T, R = never>(
   fetch: Fetch,
-  { method, path, body, read }: Request,
+  { method, path, body, read, refusal }: Request<R>,
   token: string,
-): Promise<RawAnswer<T> | SaveRefusal> {
+): Promise<RawAnswer<T> | R> {
   const writes = method !== 'GET';
   let response: Response;
   try {
@@ -166,8 +262,8 @@ async function exchange<T>(
     typeof error.reference === 'string'
       ? error.reference
       : (response.headers.get('X-Reference-Code') ?? newReference());
-  const refusal = writes ? refusalFor(response.status, error, reference) : null;
-  return refusal ?? { kind: kindFor(response.status, error.code), reference };
+  const refused = refusal?.(response.status, error, reference);
+  return refused ?? { kind: kindFor(response.status, error.code), reference };
 }
 
 /** One request with one token. Also used with a temporary session's token. */
@@ -177,9 +273,7 @@ export function requestApi<T extends MeResponse>(
   token: string,
 ): Promise<RawAnswer<T>> {
   // A read is never refused as a save is.
-  return exchange<T>(fetch, { method: 'GET', path, read: isPerson }, token) as Promise<
-    RawAnswer<T>
-  >;
+  return exchange<T>(fetch, { method: 'GET', path, read: isPerson }, token);
 }
 
 export function createApiClient(deps: { fetch: Fetch; session: SessionController }): ApiClient {
@@ -201,7 +295,7 @@ export function createApiClient(deps: { fetch: Fetch; session: SessionController
     return { kind: 'signed_out', reason: 'ended' };
   }
 
-  async function send<T>(request: Request): Promise<SaveResult<T>> {
+  async function send<T, R = never>(request: Request<R>): Promise<ApiResult<T> | R> {
     // Who this tab shows now, read before anything can change it.
     const shown = session.getState();
     let token = await session.getToken();
@@ -209,41 +303,47 @@ export function createApiClient(deps: { fetch: Fetch; session: SessionController
     // Another tab signed someone else in: what was typed here must not go out as theirs.
     if (shown.status === 'signed_in' && shown.userId !== token.userId) return late();
     const asker = token.userId;
-    let answer = await exchange<T>(fetch, request, token.token);
+    let answer = await exchange<T, R>(fetch, request, token.token);
 
-    if (answer.kind === 'unauthenticated') {
+    // A refusal of a save is never one of these four kinds of answer.
+    const kindOf = () => (answer as { kind: string }).kind;
+
+    if (kindOf() === 'unauthenticated') {
       // Once only.
       token = await session.refresh();
       if (token.kind !== 'token') return withoutToken(token);
       // Another person's token must not repeat this request.
       if (token.userId !== asker) return late();
-      answer = await exchange<T>(fetch, request, token.token);
-      if (answer.kind === 'unauthenticated') {
+      answer = await exchange<T, R>(fetch, request, token.token);
+      if (kindOf() === 'unauthenticated') {
         if (!session.holds(asker)) return late();
         await session.end('ended');
         return { kind: 'signed_out', reason: 'ended' };
       }
     }
-    if (answer.kind === 'account_inactive') {
+    if (kindOf() === 'account_inactive') {
       if (!session.holds(asker)) return late();
       await session.end('inactive');
       return { kind: 'signed_out', reason: 'inactive' };
     }
-    if (answer.kind === 'email_unverified') {
+    if (kindOf() === 'email_unverified') {
       if (!session.holds(asker)) return late();
       await session.end(null, token.email);
       return { kind: 'email_unverified', email: token.email };
     }
-    return answer;
+    // The kinds that are not an ApiResult have been turned into one above.
+    return answer as ApiResult<T> | R;
   }
 
   function get<T>(path: string, read: Request['read']) {
-    return send<T>({ method: 'GET', path, read }) as Promise<ApiResult<T>>;
+    return send<T>({ method: 'GET', path, read });
   }
   const save =
     <T>(method: 'POST' | 'PUT', read: Request['read']) =>
-    (path: string, body: unknown) =>
-      send<T>({ method, path, body, read });
+    (path: string, body: unknown): Promise<SaveResult<T>> =>
+      send<T, SaveRefusal>({ method, path, body, read, refusal: catalogueRefusal });
+  const saveHours = (method: 'POST' | 'PUT', path: string, body: unknown): Promise<HoursResult> =>
+    send<OpeningHours, HoursRefusal>({ method, path, body, read: isHours, refusal: hoursRefusal });
   const addService = save<CatalogueService>('POST', isService);
   const putService = save<CatalogueService>('PUT', isService);
   const addAddon = save<CatalogueAddon>('POST', isAddon);
@@ -259,5 +359,17 @@ export function createApiClient(deps: { fetch: Fetch; session: SessionController
     addAddon: (body) => addAddon('/api/admin/addons', body),
     changeAddon: (id, body) => putAddon(`/api/admin/addons/${id}`, body),
     setAddonActive: (id, body) => putAddon(`/api/admin/addons/${id}/active`, body),
+    getOpeningHours: () => get<OpeningHours>('/api/admin/hours', isHours),
+    getOpeningDays: (month) =>
+      get<OpeningDays>(`/api/admin/hours/days?${new URLSearchParams({ month })}`, isDays),
+    checkPartClosure: ({ from, to, start, end }) =>
+      get<PartClosureCheck>(
+        `/api/admin/hours/part-closure?${new URLSearchParams({ from, ...(to && { to }), start, end })}`,
+        isPartClosure,
+      ),
+    saveUsualHours: (body) => saveHours('PUT', '/api/admin/hours/usual', body),
+    addDatedChange: (body) => saveHours('POST', '/api/admin/hours/changes', body),
+    endDatedChange: (id) => saveHours('POST', `/api/admin/hours/changes/${id}/end`, {}),
+    removeDatedChange: (id) => saveHours('POST', `/api/admin/hours/changes/${id}/remove`, {}),
   };
 }

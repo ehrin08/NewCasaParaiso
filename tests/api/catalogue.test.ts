@@ -194,6 +194,8 @@ async function expectError(
 test('every writing route of the Worker is tested here and has its pattern in ROUTES', () => {
   const writing = app.routes
     .filter((route) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(route.method))
+    // The opening hours routes are gone through in hours.test.ts.
+    .filter((route) => !route.path.startsWith('/api/admin/hours'))
     .map((route) => `${route.method} ${route.path}`);
   expect([...new Set(writing)].sort()).toEqual(TABLE.map(([name]) => name).sort());
   for (const w of WRITES) expect(Object.values<string>(ROUTES)).toContain(w.pattern);
