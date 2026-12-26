@@ -416,3 +416,29 @@ for (const width of [320, 360, 768, 1024, 1280]) {
     }
   });
 }
+
+for (const width of [1024, 1280]) {
+  test(`AC-33 a long reason leaves the other columns readable at ${width} px`, async ({
+    page,
+    world,
+  }) => {
+    const reason = 'The team is away for training. '.repeat(9).slice(0, 255).trim();
+    const times = { startTime: '13:00', endTime: '14:00' };
+    world.hours.rules = [
+      rule(1, { startsOn: '2026-12-27', type: 'partial_closure', ...times, reason }),
+    ];
+    await asAdmin(page);
+    await page.setViewportSize({ width, height: 800 });
+    await openHours(page);
+    expect(await sideways(page)).toBe(0);
+    // Type, "Closed part of day", and Times, "1:00 PM to 2:00 PM": two lines at the most.
+    for (const column of [0, 1]) {
+      const lines = await rows(page).first().locator('td').nth(column).evaluate((cell) => {
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return new Set([...text.getClientRects()].map((box) => Math.round(box.top))).size;
+      });
+      expect(lines).toBeLessThanOrEqual(2);
+    }
+  });
+}

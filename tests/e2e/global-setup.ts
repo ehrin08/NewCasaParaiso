@@ -12,7 +12,7 @@ import {
 } from '../../scripts/lib/accounts.ts';
 import { assertCasaTest } from '../../scripts/lib/guard.ts';
 import { freeRunLock, takeRunLock } from '../../scripts/lib/run-lock.ts';
-import { Failed } from '../../scripts/lib/safe.ts';
+import { Failed, reason } from '../../scripts/lib/safe.ts';
 import { testAccountPassword } from '../../scripts/lib/test-password.ts';
 import { parseSupabaseOrigin } from '../../shared/security-headers.ts';
 import { assertSameMenu, databaseTime, realMenu, removeItems } from './casa-catalogue.ts';
@@ -60,29 +60,35 @@ export default async function globalSetup() {
   return async () => {
     // Each test removes its own. This catches a test that was stopped before it could.
     const cleaner = await openDb();
-    try {
-      // The run lock is still held, so every made-up item there is may go.
-      await removeItems(cleaner, { startedAt: await databaseTime(cleaner) });
-      await removeHours(cleaner, { startedAt: await databaseTime(cleaner) });
+    // As closeSuite does: a step that stops does not skip the others. The first error is
+    // thrown at the end, and any later one is printed so that it is not lost.
+    const failures: unknown[] = [];
+    const step = async (work: () => unknown) => {
+      try {
+        await work();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    // The run lock is still held, so every made-up item there is may go.
+    await step(async () => removeItems(cleaner, { startedAt: await databaseTime(cleaner) }));
+    await step(async () => removeHours(cleaner, { startedAt: await databaseTime(cleaner) }));
+    await step(async () => {
       const left = await reach('looking for leftovers', () =>
         cleaner.query('select id from auth.users where email like $1', [`t-${run}%`]),
       );
       for (const { id } of left.rows) {
-        await reach('removing a leftover', () => removeById(cleaner, admin, String(id), true));
+        await step(() =>
+          reach('removing a leftover', () => removeById(cleaner, admin, String(id), true)),
+        );
       }
-    } finally {
-      try {
-        // Both are compared, even when the first one differs.
-        try {
-          assertSameMenu(menu, await realMenu(cleaner));
-        } finally {
-          assertSameHours(hours, await readRealHours(cleaner));
-        }
-      } finally {
-        await cleaner.end();
-        await freeRunLock(db).catch(() => {});
-        await db.end().catch(() => {});
-      }
-    }
+    });
+    await step(async () => assertSameMenu(menu, await realMenu(cleaner)));
+    await step(async () => assertSameHours(hours, await readRealHours(cleaner)));
+    await step(() => cleaner.end());
+    await freeRunLock(db).catch(() => {});
+    await db.end().catch(() => {});
+    for (const later of failures.slice(1)) console.error(`Also failed: ${reason(later)}`);
+    if (failures.length > 0) throw failures[0];
   };
 }

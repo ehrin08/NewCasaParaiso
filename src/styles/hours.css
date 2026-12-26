@@ -194,14 +194,19 @@
   display: block;
 }
 
-.changes .table td,
-.changes .table th {
+/* Only the reason may hold one very long word, so only it breaks inside words. */
+.changes .table .reason {
+  min-width: 8em;
   overflow-wrap: anywhere;
 }
 
 /* Least widths, so that a long reason does not squeeze the other columns. */
 .changes .table th[scope='row'] {
   min-width: 11em;
+}
+
+.changes .table .part {
+  min-width: 6.5em;
 }
 
 .changes .table .short {

@@ -463,6 +463,8 @@ It holds the spa's real menu, one shared settings row and perhaps real closures.
 
 1. **The settings row is never really changed.** Every successful save of it runs in a transaction that is rolled back. Even saving the same values would raise the version. Through the Worker only refusals are tested: the test sends the **stored values** with version 2147483647. That proves the call, the time types and the refusal. If the check were ever broken, the real values would still stand.
 2. **Rules, roles, dates and `open_days`** are tested in rolled-back transactions, with rows placed around today. That covers started, over and open-ended changes.
+   - Real closures would change what these tests expect, so `blankSlate` in `tests/db/hours.ts` first empties the changes and sets the starting hours, out of everyone else's sight, and the rollback brings them back.
+   - **PostgreSQL itself refuses to commit such a transaction** (`23505`): a temporary table holds a duplicate that is only checked at commit, and both writes do nothing without that table. Never use `set constraints` there. Helpers with a `begin` of their own refuse to start inside an open transaction. `hours-starting.test.ts` proves the guard on a harmless table first.
 3. **Rows that are really saved** exist only to test the Worker, a real commit and two sessions. Their reason starts `t-<run>-<n>`. They are part-day closures from 12:00 AM to 12:30 AM:
    - for Add and Remove, one day about 23 months ahead;
    - for End, a row that started yesterday and whose **last day is today**, never open-ended, put in by the test's own login.

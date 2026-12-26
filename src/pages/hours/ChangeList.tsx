@@ -179,9 +179,9 @@ export function ChangeList({ changes, today, page, turnTo, put, reload, refuse }
         {shown.rows.map((change) => (
           <tr key={change.id}>
             <th scope="row">{dates(change)}</th>
-            <td>{TYPE_WORDS[change.type]}</td>
-            <td>{timesText(change)}</td>
-            <td>{change.reason}</td>
+            <td className="part">{TYPE_WORDS[change.type]}</td>
+            <td className="part">{timesText(change)}</td>
+            <td className="reason">{change.reason}</td>
             <td className="short">{badge(change)}</td>
             <td className="short">{actions(change)}</td>
           </tr>
