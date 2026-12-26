@@ -9,6 +9,7 @@ import { GoogleCallbackPage } from '../pages/GoogleCallbackPage.tsx';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage.tsx';
 import { SignInPage } from '../pages/SignInPage.tsx';
 import { SignUpPage } from '../pages/SignUpPage.tsx';
+import { HOURS_ROUTES, HoursRoute } from '../pages/hours/HoursRoute.tsx';
 import { SERVICE_ROUTES, ServicesRoute } from '../pages/services/ServicesRoute.tsx';
 import { ToastProvider } from './components/ToastProvider.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -40,6 +41,9 @@ export function App() {
               ))}
               {SERVICE_ROUTES.map(({ path, ...view }) => (
                 <Route key={path} path={path} element={<ServicesRoute {...view} />} />
+              ))}
+              {HOURS_ROUTES.map(({ path, page }) => (
+                <Route key={path} path={path} element={<HoursRoute page={page} />} />
               ))}
               <Route path="*" element={<NotFoundRoute />} />
             </Routes>

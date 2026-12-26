@@ -156,6 +156,7 @@ Current values are filled in. Then a summary box (P): "The spa will be open from
 | Save failed | FDN 2.2 alert above the fields. Values kept |
 | Answer lost | "We could not confirm that this was saved. Check your connection, then try again." Values kept. Nothing repeats by itself |
 | Stale (R19) | "Someone else changed this. Reload and check before saving again." with button "Reload" and "Reloading replaces what you typed." (P). Values stay visible; "Save" is `aria-disabled="true"`. "Reload" fills the current values and focuses the `h1` |
+| Stale after a lost answer in the same form visit | The person's own save may be what changed them, so nobody is blamed: "The usual hours are no longer as shown. Reload and check." (P), with the same "Reload" button and line |
 
 ## 6. Add a change
 
@@ -227,7 +228,7 @@ Check dates on blur and submit, not on each keystroke. FDN 2.1 applies otherwise
 | Empty | As in the table above |
 | Saved | Main page, calendar on the month of the first date, toast "Change added." (P), focus the `h1` |
 | Save failed | FDN 2.2 alert. Values kept |
-| Answer lost | "We could not confirm that this was saved. Check your connection, then try again." and "Check the list of changes if you edit this before trying again." (P) |
+| Answer lost | "We could not confirm that this was saved. Check your connection, then try again." |
 | Added already, then edited (`already_added`) | The first save worked but its answer was lost, and the person changed the values and pressed again. Alert: "This change was already added, before you edited it. Check the list, and end or remove it if it is wrong." with button "Go to opening hours". Nothing is added or altered |
 | Part-day closure where the spa is closed anyway (R23) | Once the dates and times are valid the form asks the server. If it closes nothing, the summary adds "The spa is already closed at that time." Adding stays allowed. If the question fails, nothing shows |
 

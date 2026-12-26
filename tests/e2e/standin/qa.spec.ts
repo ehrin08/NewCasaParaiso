@@ -195,10 +195,12 @@ for (const role of ['customer', 'receptionist', 'super_admin', 'therapist'] as c
     for (const width of [768, 800, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       const bar = page.getByRole('banner');
+      // Three or more links have a row of their own (opening hours screen spec, 1.2).
+      const sameRow = role === 'super_admin' ? [] : [bar.getByRole('navigation')];
       const boxes = await Promise.all(
         [
           bar.getByText('Casa Paraiso Body and Wellness Spa'),
-          bar.getByRole('navigation'),
+          ...sameRow,
           bar.getByText(LONG, { exact: true }),
           bar.getByRole('button', { name: 'Sign out' }),
         ].map(async (part) => (await part.boundingBox())!),

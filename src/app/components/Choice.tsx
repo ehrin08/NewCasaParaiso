@@ -8,13 +8,23 @@ type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'sty
   ref?: Ref<HTMLInputElement>;
 };
 
-/** One row of a group. */
-export function Choice({ label, ...input }: InputProps & { label: string }) {
-  return (
+/** One row of a group, with its own help if it has any. */
+export function Choice({ label, help, ...input }: InputProps & { label: string; help?: string }) {
+  const helpId = `${useId()}-help`;
+  const row = (
     <label className="choice">
-      <input {...input} />
+      <input {...input} aria-describedby={help ? helpId : input['aria-describedby']} />
       <span>{label}</span>
     </label>
+  );
+  if (!help) return row;
+  return (
+    <div>
+      {row}
+      <p className="help choice-help" id={helpId}>
+        {help}
+      </p>
+    </div>
   );
 }
 

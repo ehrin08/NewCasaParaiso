@@ -141,6 +141,7 @@ test('Back after signing in from there goes home, not to a signed-out screen', a
   await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await page.getByRole('link', { name: 'Create an account' }).click();
   await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(heading(page, WELCOME)).toBeVisible();
   await fillSignIn(page, 'admin@casa-test.invalid');
   await page.waitForURL('**/admin');
   await expect(page.getByText('Sample admin')).toBeVisible();
