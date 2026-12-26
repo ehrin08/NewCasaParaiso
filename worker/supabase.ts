@@ -163,7 +163,7 @@ function errorCode(status: number, body: unknown): ErrorCode {
   // Only our own functions' "not found". A missing function is also 404, and is our fault.
   if (status === 404 && error.code === 'PT404') return 'not_found';
   if (status === 429) return 'rate_limited';
-  // The wait for the catalogue lock ran out. Nothing was written.
+  // The wait for the catalogue or the hours lock ran out. Nothing was written.
   if (status === 500 && error.code === '55P03') return 'unavailable';
   // A 500 carrying the database API's error code is a fault in the request's handling.
   // Any other 5xx comes from the gateway in front of it.

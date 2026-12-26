@@ -1,7 +1,7 @@
 // Once per run (decision 0003, section 11): the guard, a build that really is for
 // casa-test, the shared run lock, and the shared accounts. Afterwards it removes whatever
-// this run's accounts left behind, removes made-up catalogue items, and fails if the real
-// menu is not as it was.
+// this run's accounts left behind, removes made-up catalogue items and dated changes, and
+// fails if the real menu or the real hours are not as they were.
 import { readFileSync } from 'node:fs';
 import {
   adminClient,
@@ -16,6 +16,7 @@ import { Failed } from '../../scripts/lib/safe.ts';
 import { testAccountPassword } from '../../scripts/lib/test-password.ts';
 import { parseSupabaseOrigin } from '../../shared/security-headers.ts';
 import { assertSameMenu, databaseTime, realMenu, removeItems } from './casa-catalogue.ts';
+import { assertSameHours, readRealHours, removeHours } from './casa-hours.ts';
 import { newRunId, openDb, reach, RUN_ID } from './casa-test.ts';
 
 export default async function globalSetup() {
@@ -31,10 +32,12 @@ export default async function globalSetup() {
   // The lock lives as long as this connection.
   const db = await openDb();
   await takeRunLock(db);
-  // Items before accounts: a history row points at the profile that made it.
+  // Items and changes before accounts: history rows point at the profile that made them.
   await removeItems(db, { startedAt: await databaseTime(db) });
+  await removeHours(db, { startedAt: await databaseTime(db) });
   await reach('removing old leftovers', () => removeLeftovers(db, admin));
   const menu = await realMenu(db);
+  const hours = await readRealHours(db);
 
   const { rows } = await reach('reading the shared accounts', () =>
     db.query('select email, role, is_active from app.profiles where email = any($1)', [
@@ -60,6 +63,7 @@ export default async function globalSetup() {
     try {
       // The run lock is still held, so every made-up item there is may go.
       await removeItems(cleaner, { startedAt: await databaseTime(cleaner) });
+      await removeHours(cleaner, { startedAt: await databaseTime(cleaner) });
       const left = await reach('looking for leftovers', () =>
         cleaner.query('select id from auth.users where email like $1', [`t-${run}%`]),
       );
@@ -68,7 +72,12 @@ export default async function globalSetup() {
       }
     } finally {
       try {
-        assertSameMenu(menu, await realMenu(cleaner));
+        // Both are compared, even when the first one differs.
+        try {
+          assertSameMenu(menu, await realMenu(cleaner));
+        } finally {
+          assertSameHours(hours, await readRealHours(cleaner));
+        }
       } finally {
         await cleaner.end();
         await freeRunLock(db).catch(() => {});
