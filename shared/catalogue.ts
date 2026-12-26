@@ -44,7 +44,7 @@ const WRONG_VALUE = 'Check this field.';
 // breaks before these are removed.
 const INVISIBLE = /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 // JavaScript counts the four Hangul fillers as letters, though they show nothing.
-const LETTER_OR_DIGIT = /(?![\u115F\u1160\u3164\uFFA0])[\p{L}\p{N}]/u;
+export const LETTER_OR_DIGIT = /(?![\u115F\u1160\u3164\uFFA0])[\p{L}\p{N}]/u;
 
 /** Broken characters replaced, invisible ones removed, composed (NFC). */
 function tidy(text: string): string {

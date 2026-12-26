@@ -53,6 +53,13 @@ export const ROUTES = {
   addons: '/api/admin/addons',
   addon: '/api/admin/addons/:id',
   addonActive: '/api/admin/addons/:id/active',
+  hours: '/api/admin/hours',
+  hoursDays: '/api/admin/hours/days',
+  hoursPartClosure: '/api/admin/hours/part-closure',
+  hoursUsual: '/api/admin/hours/usual',
+  hoursChanges: '/api/admin/hours/changes',
+  hoursEnd: '/api/admin/hours/changes/:id/end',
+  hoursRemove: '/api/admin/hours/changes/:id/remove',
 } as const;
 
 // Capital letters and digits without look-alikes (no 0, O, 1, I). 32 of them,

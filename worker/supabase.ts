@@ -8,9 +8,20 @@ export interface Bindings {
   SUPABASE_PUBLISHABLE_KEY?: string;
 }
 
-/** `names` come only with the two refusals that are about particular items. */
-export type ApiResult =
-  { ok: true; data: unknown } | { ok: false; code: ErrorCode; names?: string[] };
+// Why the opening hours functions refuse a date or a range: design 0005, sections 4 and 7.
+const DATE_REFUSALS = ['past_date', 'first_too_far', 'last_too_far', 'wrong_range'] as const;
+
+interface Refusal {
+  code: ErrorCode;
+  names?: string[];
+  reason?: (typeof DATE_REFUSALS)[number];
+}
+
+/**
+ * `names` come only with the two refusals that are about particular items, `reason` only
+ * with an `invalid` from a date.
+ */
+export type ApiResult = { ok: true; data: unknown } | ({ ok: false } & Refusal);
 
 export type ApiFunction =
   | 'health'
@@ -20,7 +31,14 @@ export type ApiFunction =
   | 'save_service'
   | 'save_addon'
   | 'set_service_active'
-  | 'set_addon_active';
+  | 'set_addon_active'
+  | 'get_opening_hours'
+  | 'get_opening_days'
+  | 'check_part_closure'
+  | 'save_usual_hours'
+  | 'add_hour_rule'
+  | 'end_hour_rule'
+  | 'remove_hour_rule';
 
 const TIME_LIMIT_MS = 5000;
 
@@ -85,8 +103,16 @@ export async function callApiFunction(
 
 const REFUSALS = ['account_inactive', 'email_unverified', 'no_profile'] as const;
 
-// Why a save was refused: design 0004, section 6. The last two carry names in `hint`.
-const SAVE_REFUSALS = ['name_taken', 'stale', 'length_missing'] as const;
+// Why a save was refused: design 0004, section 6, and 0005, section 7. The named ones carry
+// names in `hint`.
+const SAVE_REFUSALS = [
+  'name_taken',
+  'stale',
+  'length_missing',
+  'out_of_date',
+  'hours_overlap',
+  'already_added',
+] as const;
 const NAMED_REFUSALS = ['addon_in_use', 'addon_unavailable'] as const;
 
 /** A JSON list of texts, or null. */
@@ -101,7 +127,7 @@ function readNames(hint: unknown): string[] | null {
   return Array.isArray(names) && names.every((name) => typeof name === 'string') ? names : null;
 }
 
-function refusal(status: number, body: unknown): { code: ErrorCode; names?: string[] } {
+function refusal(status: number, body: unknown): Refusal {
   const error = (typeof body === 'object' && body !== null ? body : {}) as {
     code?: unknown;
     details?: unknown;
@@ -115,6 +141,11 @@ function refusal(status: number, body: unknown): { code: ErrorCode; names?: stri
     const named = NAMED_REFUSALS.find((item) => item === error.details);
     const names = named && readNames(error.hint);
     return named && names ? { code: named, names } : { code: 'internal' };
+  }
+  // Any other 422 is not from our functions, and falls through to `internal`.
+  if (status === 422 && error.code === 'PT422') {
+    const reason = DATE_REFUSALS.find((item) => item === error.details);
+    if (reason) return { code: 'invalid', reason };
   }
   return { code: errorCode(status, body) };
 }

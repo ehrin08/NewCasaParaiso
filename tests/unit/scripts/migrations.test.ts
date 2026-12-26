@@ -49,6 +49,8 @@ test('the planned migrations with timestamped names, in order', () => {
     'catalogue_history.sql',
     // Only once the starting list has been moved in.
     ...(STARTING_LIST.startsWith('supabase/migrations/') ? ['catalogue_starting_list.sql'] : []),
+    'opening_hours_tables.sql',
+    'opening_hours_functions.sql',
   ]);
 });
 
@@ -162,6 +164,60 @@ describe('the role check comes first', () => {
   });
 });
 
+describe('opening hours', () => {
+  const fileSql = (name: string) => texts.find((t) => t.file.endsWith(name))!.sql;
+  const tables = fileSql('opening_hours_tables.sql');
+  const functions = fileSql('opening_hours_functions.sql');
+  const writing = ['save_usual_hours', 'add_hour_rule', 'end_hour_rule', 'remove_hour_rule'];
+
+  test.each(writing)('%s: check, lock, check again, and only then read', (name) => {
+    const f = named(`app.${name}`);
+    const check = "perform app.require_role('super_admin', 'admin');";
+    expect(f.options).toMatch(/\bvolatile\b/);
+    const start = f.body.split(/\bbegin\b/)[1].trim();
+    expect(start.startsWith(`${check} perform app.lock_hours(); ${check}`)).toBe(true);
+  });
+
+  test('the hours lock waits 3 seconds at most, and is its own', () => {
+    const { body } = named('app.lock_hours');
+    expect(body).toContain("perform set_config('lock_timeout', '3s', true);");
+    expect(body).toContain('perform pg_advisory_xact_lock(724013);');
+    expect(sql.match(/724013/g)).toHaveLength(1);
+  });
+
+  test('only one function decides today, from the Manila date', () => {
+    for (const text of [tables, functions]) {
+      expect(text).not.toMatch(
+        /\b(current_date|current_time|current_timestamp|localtime|localtimestamp|clock_timestamp|statement_timestamp)\b/i,
+      );
+      expect(text).not.toMatch(/now\(\)\s*::\s*date/i);
+    }
+    expect(named('app.manila_today').body).toBe(
+      "select (now() at time zone 'Asia/Manila')::date;",
+    );
+    // Elsewhere now() may only fill a "when" column.
+    expect(functions.match(/now\(\)/g)).toHaveLength(1);
+  });
+
+  test('the starting row never overwrites, and is loaded after the history trigger', () => {
+    const insert = "insert into app.settings (id, opens_at, closes_at, turnaround_minutes) values (1, '13:00', '23:00', 15) on conflict (id) do nothing;";
+    expect(tables).toContain(insert);
+    expect(tables.indexOf(insert)).toBeGreaterThan(
+      tables.indexOf('create trigger record_change after insert or update or delete on app.settings'),
+    );
+    // Holidays and occasions are entered on the screen, never loaded.
+    expect(sql.match(/insert into app\.operating_hour_rules/g)).toHaveLength(1);
+    expect(named('app.add_hour_rule').body).toContain('insert into app.operating_hour_rules');
+  });
+
+  test('special hours cannot overlap, without an extension', () => {
+    expect(tables).toContain(
+      "exclude using gist (daterange(starts_on, ends_on, '[]') with &&) where (type = 'special_hours')",
+    );
+    expect(sql).not.toMatch(/create extension/i);
+  });
+});
+
 describe('tables', () => {
   test('exactly the planned tables, each with row-level security and no policy', () => {
     const tables = [...sql.matchAll(/create table (\S+)/g)].map((m) => m[1]);
@@ -195,7 +251,7 @@ describe('tables', () => {
         }
       }
     }
-    expect(found).toBe(4);
+    expect(found).toBe(7);
   });
 });
 
